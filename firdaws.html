@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firdaws Islamic Centre Madrasah - Student Assessment System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Amiri (for Arabic) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PDF.js for Rendering PDF Pages -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- pdf-lib for Exact PDF Overlay Generation -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- JSZip for Batch ZIP Export (Optional convenience) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        arabic: ['Amiri', 'serif']
+                    },
+                    colors: {
+                        firdaws: {
+                            gold: '#F5B700',
+                            amber: '#D99B00',
+                            maroon: '#8E0D57',
+                            blue: '#0095D9',
+                            green: '#166534',
+                            dark: '#1e293b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for clean UI */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Print Media Styles: Prints ONLY the generated exact PDF canvases on A4 Landscape */
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 0;
+            }
+            .print-page {
+                width: 297mm;
+                height: 210mm;
+                page-break-after: always;
+                display: block;
+                margin: 0 auto;
+            }
+            @page {
+                size: A4 landscape;
+                margin: 0;
+            }
+        }
+
+        /* Radio Pill Styling matching Firdaws Brand Colors */
+        .rating-radio:checked + label {
+            background-color: #1e293b;
+            color: #ffffff;
+            border-color: #1e293b;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .rating-radio[value="Excellent"]:checked + label { background-color: #166534; border-color: #166534; }
+        .rating-radio[value="Good"]:checked + label { background-color: #0095D9; border-color: #0095D9; }
+        .rating-radio[value="Developing"]:checked + label { background-color: #D99B00; border-color: #D99B00; }
+        .rating-radio[value="Not yet"]:checked + label { background-color: #8E0D57; border-color: #8E0D57; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- ==================== LOGIN SCREEN (MATCHING UPLOADED DESIGN & BRAND COLORS) ==================== -->
+    <div id="login-screen" class="fixed inset-0 z-50 bg-gradient-to-b from-[#FFFDF7] via-[#FDF8EC] to-[#F8F1E1] flex flex-col items-center justify-center p-4 overflow-y-auto transition-colors duration-300">
+        <div class="w-full max-w-[420px] flex flex-col items-center my-auto py-4">
+            
+            <!-- Official Firdaws Logo (Preserved Exactly) -->
+            <div class="w-28 h-28 mb-3 drop-shadow-md">
+                <svg viewBox="0 0 240 240" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <path id="loginTopArc" d="M 32,120 A 88,88 0 1,1 208,120" />
+                        <path id="loginBottomArc" d="M 24,132 A 96,96 0 0,0 216,132" />
+                    </defs>
+                    <circle cx="120" cy="120" r="114" fill="#ffffff" />
+                    <circle cx="120" cy="120" r="102" fill="none" stroke="#F5B700" stroke-width="16" />
+                    <text fill="#111827" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="18.5" letter-spacing="0.4">
+                        <textPath href="#loginTopArc" startOffset="50%" text-anchor="middle">Firdaws Islamic Centre</textPath>
+                    </text>
+                    <g transform="translate(36, 114)">
+                        <polygon points="0,0 8,3 16,0 16,11 8,14 0,11" fill="#8E0D57" />
+                        <circle cx="8" cy="19" r="3.5" fill="#0095D9" />
+                        <path d="M 1,15 Q 8,24 15,15 L 12,26 Q 8,36 14,42 Q 4,38 5,26 Z" fill="#0095D9" />
+                    </g>
+                    <g transform="translate(188, 114)">
+                        <polygon points="0,0 8,3 16,0 16,11 8,14 0,11" fill="#8E0D57" />
+                        <circle cx="8" cy="19" r="3.5" fill="#0095D9" />
+                        <path d="M 1,15 Q 8,24 15,15 L 11,26 Q 12,38 2,42 Q 8,36 4,26 Z" fill="#0095D9" />
+                    </g>
+                    <g transform="translate(86, 66)">
+                        <polygon points="8,0 16,14 0,14" fill="#F5B700" />
+                        <polygon points="8,0 11,5 5,5" fill="#111827" />
+                        <rect x="0" y="14" width="16" height="52" fill="#F5B700" />
+                        <line x1="5" y1="14" x2="5" y2="66" stroke="#B45309" stroke-width="1.2" />
+                        <line x1="11" y1="14" x2="11" y2="66" stroke="#B45309" stroke-width="1.2" />
+                    </g>
+                    <path d="M 102,126 C 105,98 128,92 135,84 C 142,92 165,98 168,126 Z" fill="#F5B700" />
+                    <path d="M 135,73 A 5,5 0 1,0 139,81 A 4,4 0 1,1 135,73 Z" fill="#374151" />
+                    <path d="M 65,122 L 120,136 L 175,122 L 168,131 L 120,144 L 72,131 Z" fill="#8E0D57" />
+                    <path d="M 82,148 Q 120,141 158,148 Q 120,145 82,148 Z" fill="#1f2937" />
+                    <path d="M 88,152 Q 120,147 152,152 Q 120,150 88,152 Z" fill="#374151" />
+                    <text x="120" y="168" text-anchor="middle" fill="#111827" font-family="Amiri, Arial, sans-serif" font-weight="700" font-size="14">مركز الفردوس الاسلامي</text>
+                    <text x="120" y="185" text-anchor="middle" fill="#111827" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="13">2022</text>
+                    <text fill="#111827" font-family="Amiri, Arial, sans-serif" font-weight="700" font-size="14.5">
+                        <textPath href="#loginBottomArc" startOffset="50%" text-anchor="middle">سه نته رى فيرده وسى ئيسلامى</textPath>
+                    </text>
+                </svg>
+            </div>
+
+            <!-- Brand Titles & Location Pill -->
+            <h1 id="login-centre-title" class="text-2xl font-extrabold text-slate-900 tracking-tight text-center">Firdaws Islamic Centre</h1>
+            <p class="font-arabic text-xl font-bold text-[#8E0D57] mt-0.5 text-center">سه نته رى فيرده وسى ئيسلامى</p>
+            <span class="mt-2 mb-6 px-4 py-1 rounded-full bg-[#8E0D57] text-[#F5B700] text-[11px] font-bold tracking-widest uppercase shadow-xs">
+                BRADFORD-UK
+            </span>
+
+            <!-- White Login Card -->
+            <div id="login-card" class="w-full bg-white rounded-3xl shadow-xl border border-[#F5B700]/30 p-6 sm:p-7 transition-colors duration-300">
+                <!-- Top Right Controls: Language Toggle & Dark Mode Toggle -->
+                <div class="flex items-center justify-end gap-2 mb-4">
+                    <button type="button" id="login-lang-btn" onclick="toggleLoginLanguage()" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-arabic font-bold text-sm border border-slate-200 transition">
+                        عربي
+                    </button>
+                    <button type="button" id="login-theme-btn" onclick="toggleLoginTheme()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center justify-center transition" title="Toggle Theme">
+                        <i class="fa-regular fa-moon"></i>
+                    </button>
+                </div>
+
+                <!-- Welcome Heading -->
+                <div id="login-text-container" class="mb-5">
+                    <h2 id="login-welcome" class="text-xl font-bold text-slate-900">Welcome back</h2>
+                    <p id="login-subtitle" class="text-xs text-slate-500 mt-1">Sign in to access student assessment reports.</p>
+                </div>
+
+                <!-- Login Form -->
+                <form onsubmit="handleLoginSubmit(event)" class="space-y-4" id="login-form">
+                    <div>
+                        <label id="login-teacher-label" class="block text-sm font-semibold text-slate-800 mb-1.5">Teacher ID / Admin</label>
+                        <input type="text" id="login-teacher-input" placeholder="e.g. SB2026 or Admin" required class="w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#8E0D57] focus:border-[#8E0D57] outline-none transition">
+                    </div>
+
+                    <div>
+                        <label id="login-password-label" class="block text-sm font-semibold text-slate-800 mb-1.5">Password</label>
+                        <div class="relative">
+                            <input type="password" id="login-password-input" placeholder="••••••••" required class="w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 pr-10 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#8E0D57] focus:border-[#8E0D57] outline-none transition">
+                            <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#8E0D57] transition">
+                                <i id="password-eye-icon" class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="login-submit-btn" class="w-full py-3 rounded-xl bg-[#8E0D57] hover:bg-[#700a44] text-white font-bold text-sm shadow-md border-b-2 border-[#F5B700] transition cursor-pointer mt-2">
+                        Login
+                    </button>
+                </form>
+
+                <div class="mt-4 text-center">
+                    <button type="button" id="login-forgot-btn" onclick="showToast('Contact Principal / Admin to reset your password', 'info')" class="text-xs font-semibold text-[#8E0D57] hover:underline">
+                        Forgot password?
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APPLICATION WRAPPER ==================== -->
+    <div id="main-app-wrapper" class="hidden flex-col flex-1">
+    <!-- Top Navigation Bar with Firdaws Official Brand Palette -->
+    <header class="bg-white border-b-2 border-[#F5B700] sticky top-0 z-30 shadow-sm">
+        <div class="max-w-[1650px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <!-- Official Firdaws Islamic Centre Vector Emblem -->
+                <div class="w-12 h-12 shrink-0 flex items-center justify-center">
+                    <svg id="firdaws-logo-svg" viewBox="0 0 240 240" class="w-full h-full drop-shadow-xs" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <path id="topArc" d="M 32,120 A 88,88 0 1,1 208,120" />
+                            <path id="bottomArc" d="M 24,132 A 96,96 0 0,0 216,132" />
+                        </defs>
+                        <!-- White Background Circle -->
+                        <circle cx="120" cy="120" r="114" fill="#ffffff" />
+                        <!-- Outer Golden Yellow Ring -->
+                        <circle cx="120" cy="120" r="102" fill="none" stroke="#F5B700" stroke-width="16" />
+                        <!-- Top Curved Text -->
+                        <text fill="#111827" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="18.5" letter-spacing="0.4">
+                            <textPath href="#topArc" startOffset="50%" text-anchor="middle">Firdaws Islamic Centre</textPath>
+                        </text>
+                        <!-- Left & Right Blue Figures Holding Maroon Books -->
+                        <g transform="translate(36, 114)">
+                            <polygon points="0,0 8,3 16,0 16,11 8,14 0,11" fill="#8E0D57" />
+                            <circle cx="8" cy="19" r="3.5" fill="#0095D9" />
+                            <path d="M 1,15 Q 8,24 15,15 L 12,26 Q 8,36 14,42 Q 4,38 5,26 Z" fill="#0095D9" />
+                        </g>
+                        <g transform="translate(188, 114)">
+                            <polygon points="0,0 8,3 16,0 16,11 8,14 0,11" fill="#8E0D57" />
+                            <circle cx="8" cy="19" r="3.5" fill="#0095D9" />
+                            <path d="M 1,15 Q 8,24 15,15 L 11,26 Q 12,38 2,42 Q 8,36 4,26 Z" fill="#0095D9" />
+                        </g>
+                        <!-- Center Minaret Pencil -->
+                        <g transform="translate(86, 66)">
+                            <polygon points="8,0 16,14 0,14" fill="#F5B700" />
+                            <polygon points="8,0 11,5 5,5" fill="#111827" />
+                            <rect x="0" y="14" width="16" height="52" fill="#F5B700" />
+                            <line x1="5" y1="14" x2="5" y2="66" stroke="#B45309" stroke-width="1.2" />
+                            <line x1="11" y1="14" x2="11" y2="66" stroke="#B45309" stroke-width="1.2" />
+                        </g>
+                        <!-- Center Golden Dome & Crescent -->
+                        <path d="M 102,126 C 105,98 128,92 135,84 C 142,92 165,98 168,126 Z" fill="#F5B700" />
+                        <path d="M 135,73 A 5,5 0 1,0 139,81 A 4,4 0 1,1 135,73 Z" fill="#374151" />
+                        <!-- Open Maroon Book & Dark Base -->
+                        <path d="M 65,122 L 120,136 L 175,122 L 168,131 L 120,144 L 72,131 Z" fill="#8E0D57" />
+                        <path d="M 82,148 Q 120,141 158,148 Q 120,145 82,148 Z" fill="#1f2937" />
+                        <path d="M 88,152 Q 120,147 152,152 Q 120,150 88,152 Z" fill="#374151" />
+                        <!-- Arabic & Year Text -->
+                        <text x="120" y="168" text-anchor="middle" fill="#111827" font-family="Amiri, Arial, sans-serif" font-weight="700" font-size="14">مركز الفردوس الاسلامي</text>
+                        <text x="120" y="185" text-anchor="middle" fill="#111827" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="13">2022</text>
+                        <!-- Bottom Curved Kurdish Text -->
+                        <text fill="#111827" font-family="Amiri, Arial, sans-serif" font-weight="700" font-size="14.5">
+                            <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">سه نته رى فيرده وسى ئيسلامى</textPath>
+                        </text>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-bold text-[#8E0D57] text-base sm:text-lg leading-tight">Firdaws Islamic Centre Madrasah</h1>
+                    <p class="text-xs text-slate-600 font-medium">Qur'an Reader Classes • A4 Landscape Assessment System</p>
+                </div>
+            </div>
+
+            <!-- Template Status & Actions -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- PDF Template Uploader / Status -->
+                <div id="template-status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#F5B700]/15 text-slate-900 border border-[#F5B700]">
+                    <i class="fa-solid fa-file-pdf text-[#8E0D57]"></i>
+                    <span id="template-status-text">Load Original PDF (Landscape)</span>
+                    <label class="ml-1 underline cursor-pointer font-bold text-[#8E0D57] hover:text-black">
+                        Select File
+                        <input type="file" id="pdf-template-input" accept="application/pdf" class="hidden">
+                    </label>
+                </div>
+
+                <!-- Fine-Tune Alignment Toggle -->
+                <button onclick="toggleCalibrationModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition flex items-center gap-1.5" title="Adjust X/Y offsets if needed">
+                    <i class="fa-solid fa-crosshairs text-[#0095D9]"></i>
+                    <span class="hidden sm:inline">Calibrate Positions</span>
+                </button>
+
+                <!-- Saved Students Drawer Button -->
+                <button onclick="toggleSavedDrawer()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#8E0D57]/10 hover:bg-[#8E0D57]/20 text-[#8E0D57] border border-[#8E0D57]/30 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-users"></i>
+                    <span>Saved Students (<span id="saved-count-badge">0</span>)</span>
+                </button>
+
+                <!-- Admin Password & Teacher Accounts Manager Button (Visible to Admin) -->
+                <button id="admin-accounts-btn" onclick="toggleAccountsModal()" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-[#F5B700] hover:bg-amber-400 text-slate-950 border border-amber-500 shadow-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-key text-[#8E0D57]"></i>
+                    <span>Manage Passwords</span>
+                </button>
+
+                <!-- Logout Button -->
+                <button onclick="logoutUser()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white transition flex items-center gap-1.5" title="Sign Out">
+                    <i class="fa-solid fa-right-from-bracket text-[#F5B700]"></i>
+                    <span class="hidden sm:inline">Logout</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notification Toast -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Workspace: Left = Assessment Form (5 cols), Right = Wide Landscape Live Preview (7 cols) -->
+    <main class="flex-1 max-w-[1650px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- LEFT COLUMN: Interactive Teacher Input Form (5 cols on lg) -->
+        <div class="lg:col-span-5 space-y-5">
+
+            <!-- Quick Workflow Bar: Batch / Next Student Mode -->
+            <div class="bg-gradient-to-r from-[#8E0D57] to-[#6b0941] text-white rounded-xl p-4 shadow-md border-b-4 border-[#F5B700]">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span class="text-xs uppercase tracking-wider font-bold text-[#F5B700] flex items-center gap-1.5">
+                        <i class="fa-solid fa-bolt"></i> Fast Class Assessment Workflow
+                    </span>
+                    <span id="editing-indicator" class="text-xs bg-black/30 px-2.5 py-0.5 rounded-full text-amber-200 font-medium">New Report</span>
+                </div>
+                <p class="text-xs text-pink-100 mb-3">
+                    Save the current student and click <strong>"Save & Next Student"</strong> to keep Class, Teacher, Date, Term, and Book pre-filled!
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="saveCurrentStudent(false)" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg bg-[#166534] hover:bg-emerald-700 text-white text-xs font-semibold shadow transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i> Save Report
+                    </button>
+                    <button type="button" onclick="saveCurrentStudent(true)" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg bg-[#F5B700] hover:bg-amber-400 text-slate-950 text-xs font-bold shadow transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-user-plus"></i> Save & Next Student
+                    </button>
+                    <button type="button" onclick="resetStudentOnly()" class="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition flex items-center justify-center gap-1.5" title="Clear student fields only, keep teacher/class">
+                        <i class="fa-solid fa-rotate-right"></i> Next
+                    </button>
+                    <button type="button" onclick="resetEntireForm()" class="px-3 py-2 rounded-lg bg-black/30 hover:bg-black/50 text-pink-200 text-xs font-medium transition flex items-center justify-center gap-1.5" title="Clear all fields">
+                        <i class="fa-solid fa-trash-can"></i> Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- Section 1: Student & Class Details -->
+            <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-[#F5B700]/15 px-4 py-3 border-b border-[#F5B700]/40 flex items-center justify-between">
+                    <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-md bg-[#8E0D57] text-white flex items-center justify-center text-xs font-bold">1</span>
+                        Student Details & Course Selection
+                    </h2>
+                    <button type="button" onclick="fillSampleData()" class="text-xs text-[#0095D9] hover:text-sky-800 font-bold underline">
+                        Fill Sample Data
+                    </button>
+                </div>
+                <div class="p-4 space-y-4">
+                    <!-- Top Course Checkboxes/Toggles from Original Form -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Program / Track Highlighted</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="programTrack" value="Ahsan Qawaed" class="peer hidden" checked onchange="onFormChange()">
+                                <div class="text-center text-xs py-2 px-2 rounded-lg border border-slate-200 peer-checked:bg-[#F5B700]/20 peer-checked:border-[#F5B700] peer-checked:text-slate-900 peer-checked:font-bold transition">
+                                    Ahsan Qawaed
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="programTrack" value="Qaida Noorania" class="peer hidden" onchange="onFormChange()">
+                                <div class="text-center text-xs py-2 px-2 rounded-lg border border-slate-200 peer-checked:bg-[#F5B700]/20 peer-checked:border-[#F5B700] peer-checked:text-slate-900 peer-checked:font-bold transition">
+                                    Qaida Noorania
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="programTrack" value="Tajweed" class="peer hidden" onchange="onFormChange()">
+                                <div class="text-center text-xs py-2 px-2 rounded-lg border border-slate-200 peer-checked:bg-[#F5B700]/20 peer-checked:border-[#F5B700] peer-checked:text-slate-900 peer-checked:font-bold transition">
+                                    Tajweed
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="programTrack" value="Qur'an Reading" class="peer hidden" onchange="onFormChange()">
+                                <div class="text-center text-xs py-2 px-2 rounded-lg border border-slate-200 peer-checked:bg-[#F5B700]/20 peer-checked:border-[#F5B700] peer-checked:text-slate-900 peer-checked:font-bold transition">
+                                    Qur'an Reading
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 8 Student & Class Input Fields -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Student Name <span class="text-[#8E0D57]">*</span></label>
+                            <input type="text" id="field-student" placeholder="e.g. Aamer" oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Age</label>
+                            <input type="text" id="field-age" placeholder="e.g. 8" oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Class <span class="text-[10px] text-slate-400 font-normal">(kept)</span></label>
+                            <input type="text" id="field-class" placeholder="e.g. Level 2 - Group A" oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Teacher <span class="text-[10px] text-slate-400 font-normal">(kept)</span></label>
+                            <input type="text" id="field-teacher" placeholder="e.g. Ustadh Ahmad" oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Date <span class="text-[10px] text-slate-400 font-normal">(kept)</span></label>
+                            <input type="text" id="field-date" placeholder="e.g. 14/12/2026" oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Term <span class="text-[10px] text-slate-400 font-normal">(kept)</span></label>
+                            <input type="text" id="field-term" placeholder="e.g. Autumn Term 2026" oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Book <span class="text-[10px] text-slate-400 font-normal">(kept)</span></label>
+                            <input type="text" id="field-book" placeholder="e.g. Ahsan Qawaed" oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Lesson / Page</label>
+                            <input type="text" id="field-lesson" placeholder="e.g. Lesson 12 / Page 24" oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 2: Page 1 - Ahsan Qawaed Knowledge & Reading Assessment -->
+            <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-[#F5B700]/15 px-4 py-3 border-b border-[#F5B700]/40 flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-md bg-[#8E0D57] text-white flex items-center justify-center text-xs font-bold">2</span>
+                        Page 1: Ahsan Qawaed Assessment
+                    </h2>
+                    <div class="flex items-center gap-1">
+                        <span class="text-[11px] text-slate-600 mr-1">Set all:</span>
+                        <button type="button" onclick="bulkRateSection('qawaed', 'Excellent')" class="text-[11px] px-2 py-0.5 rounded bg-[#166534]/10 text-[#166534] font-semibold border border-[#166534]/30 hover:bg-[#166534]/20">Exc</button>
+                        <button type="button" onclick="bulkRateSection('qawaed', 'Good')" class="text-[11px] px-2 py-0.5 rounded bg-[#0095D9]/10 text-[#0095D9] font-semibold border border-[#0095D9]/30 hover:bg-[#0095D9]/20">Good</button>
+                    </div>
+                </div>
+                <div class="divide-y divide-slate-100" id="qawaed-skills-container">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </section>
+
+            <!-- Section 3: Page 2 - Overall Reading Progress -->
+            <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-[#F5B700]/15 px-4 py-3 border-b border-[#F5B700]/40">
+                    <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-md bg-[#8E0D57] text-white flex items-center justify-center text-xs font-bold">3</span>
+                        Page 2: Overall Reading Progress (Select One Level)
+                    </h2>
+                </div>
+                <div class="p-3 space-y-2" id="reading-progress-container">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </section>
+
+            <!-- Section 4: Page 2 - Arabic Language & Islamic Studies Assessment -->
+            <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-[#F5B700]/15 px-4 py-3 border-b border-[#F5B700]/40 flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-md bg-[#8E0D57] text-white flex items-center justify-center text-xs font-bold">4</span>
+                        Page 2: Arabic Language & Islamic Studies
+                    </h2>
+                    <div class="flex items-center gap-1">
+                        <span class="text-[11px] text-slate-600 mr-1">Set all:</span>
+                        <button type="button" onclick="bulkRateSection('arabicIslamic', 'Excellent')" class="text-[11px] px-2 py-0.5 rounded bg-[#166534]/10 text-[#166534] font-semibold border border-[#166534]/30 hover:bg-[#166534]/20">Exc</button>
+                        <button type="button" onclick="bulkRateSection('arabicIslamic', 'Good')" class="text-[11px] px-2 py-0.5 rounded bg-[#0095D9]/10 text-[#0095D9] font-semibold border border-[#0095D9]/30 hover:bg-[#0095D9]/20">Good</button>
+                    </div>
+                </div>
+                <div class="divide-y divide-slate-100" id="arabic-islamic-container">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </section>
+
+            <!-- Section 5: Page 2 - Overall Assessment & Examiner Comment -->
+            <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-[#F5B700]/15 px-4 py-3 border-b border-[#F5B700]/40">
+                    <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-md bg-[#8E0D57] text-white flex items-center justify-center text-xs font-bold">5</span>
+                        Page 2: Overall Assessment & Examiner Comments
+                    </h2>
+                </div>
+                <div class="p-4 space-y-4">
+                    <div class="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden" id="overall-assessment-container">
+                        <!-- Populated dynamically by JS -->
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-semibold text-slate-700">Teacher / Examiner's Comment</label>
+                            <span class="text-[11px] text-slate-500 font-medium">Examiner: Shawbo Mahmod (Principal)</span>
+                        </div>
+                        <textarea id="field-comment" rows="3" placeholder="Enter constructive feedback on the student's progress, tajweed, pronunciation, and behaviour..." oninput="onFormChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-[#F5B700] focus:border-[#F5B700] outline-none"></textarea>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- RIGHT COLUMN: Exact Live Landscape Preview & Export Controls (7 cols on lg) -->
+        <div class="lg:col-span-7 lg:sticky lg:top-20 space-y-4">
+
+            <!-- Export & Action Toolbar -->
+            <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-[#8E0D57] uppercase tracking-wide">Live Landscape Preview</span>
+                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                        <button type="button" id="btn-page-1" onclick="switchPreviewPage(1)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+                            Page 1
+                        </button>
+                        <button type="button" id="btn-page-2" onclick="switchPreviewPage(2)" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">
+                            Page 2
+                        </button>
+                        <button type="button" id="btn-page-both" onclick="switchPreviewPage('both')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">
+                            Both Pages
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="printCompletedPDF()" class="px-3.5 py-2 rounded-lg bg-[#0095D9] hover:bg-sky-600 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-print"></i> Print A4 Landscape
+                    </button>
+                    <button type="button" onclick="downloadCompletedPDF()" class="px-4 py-2 rounded-lg bg-[#8E0D57] hover:bg-[#700a44] text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 border-b-2 border-[#F5B700]">
+                        <i class="fa-solid fa-file-pdf text-[#F5B700]"></i> Download PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Landscape PDF Preview Canvas Container (Aspect Ratio 297/210) -->
+            <div class="bg-slate-300/80 rounded-xl border border-slate-300 p-3 sm:p-4 overflow-y-auto max-h-[calc(100vh-165px)] flex flex-col items-center gap-4 shadow-inner" id="preview-scroll-container">
+
+                <!-- Page 1 Wrapper (Landscape A4: 297 / 210) -->
+                <div id="preview-wrapper-1" class="w-full max-w-[900px] bg-white shadow-xl rounded-sm overflow-hidden relative aspect-[297/210]">
+                    <canvas id="preview-canvas-1" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- Page 2 Wrapper (Landscape A4: 297 / 210) -->
+                <div id="preview-wrapper-2" class="w-full max-w-[900px] bg-white shadow-xl rounded-sm overflow-hidden relative aspect-[297/210] hidden">
+                    <canvas id="preview-canvas-2" class="w-full h-full block"></canvas>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Hidden Print Container for Direct A4 Landscape Printing -->
+    <div id="print-area" class="hidden print:block"></div>
+
+    <!-- Saved Students Slide-Over Drawer -->
+    <div id="saved-drawer-backdrop" onclick="toggleSavedDrawer()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden transition-opacity"></div>
+    <aside id="saved-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="p-4 border-b-2 border-[#F5B700] flex items-center justify-between bg-slate-50">
+            <div>
+                <h3 class="font-bold text-[#8E0D57] text-base">Saved Student Assessments</h3>
+                <p class="text-xs text-slate-500">Stored locally in your browser (IndexedDB)</p>
+            </div>
+            <button onclick="toggleSavedDrawer()" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Search & Batch Export -->
+        <div class="p-3 border-b border-slate-200 space-y-2 bg-white">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" id="search-students-input" oninput="renderSavedStudentsList()" placeholder="Search by student name or class..." class="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#F5B700] outline-none">
+            </div>
+            <div class="flex items-center justify-between gap-2">
+                <button onclick="downloadAllAsZip()" class="w-full py-2 px-3 rounded-lg bg-[#8E0D57] hover:bg-[#700a44] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-file-zipper text-[#F5B700]"></i> Download All Separate PDFs (.ZIP)
+                </button>
+            </div>
+        </div>
+
+        <!-- List of Saved Students -->
+        <div id="saved-students-list" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50">
+            <!-- Populated dynamically -->
+        </div>
+    </aside>
+
+    <!-- Calibration Modal -->
+    <div id="calibration-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-crosshairs text-[#0095D9]"></i> Global Overlay Offset Calibration
+                </h3>
+                <button onclick="toggleCalibrationModal()" class="text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600">
+                Coordinates are calibrated for A4 Landscape (<strong>841.89 × 595.28 pt</strong>). Adjust X/Y offsets (in points) if needed:
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Horizontal Offset (X pt)</label>
+                    <input type="number" step="0.5" id="cal-offset-x" value="0" oninput="updateCalibration()" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Vertical Offset (Y pt)</label>
+                    <input type="number" step="0.5" id="cal-offset-y" value="0" oninput="updateCalibration()" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="resetCalibration()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Reset (0, 0)</button>
+                <button onclick="toggleCalibrationModal()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#8E0D57] hover:bg-[#700a44] text-white">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <h3 id="confirm-modal-title" class="font-bold text-slate-900 text-base">Confirm Action</h3>
+            <p id="confirm-modal-message" class="text-xs text-slate-600 leading-relaxed"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="confirm-modal-cancel" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Cancel</button>
+                <button id="confirm-modal-ok" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#8E0D57] hover:bg-[#700a44] text-white">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Teacher & Password Management Modal -->
+    <div id="accounts-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border-t-4 border-[#8E0D57] overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-[#8E0D57] text-[#F5B700] flex items-center justify-center">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm">إدارة حسابات الأساتذة وكلمات المرور (Password Manager)</h3>
+                        <p class="text-[11px] text-slate-500">أضف أساتذة جدد، غيّر كلمات المرور في أي وقت، وانسخ بيانات الدخول لإرسالها لهم</p>
+                    </div>
+                </div>
+                <button onclick="toggleAccountsModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-5">
+                <!-- Add / Update Account Form -->
+                <form onsubmit="saveUserAccount(event)" class="bg-[#F5B700]/10 border border-[#F5B700]/50 rounded-xl p-3.5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-[#8E0D57]"><i class="fa-solid fa-user-plus mr-1"></i> إضافة أستاذ جديد أو تحديث كلمة المرور</span>
+                        <span class="text-[11px] text-slate-500">اكتب نفس رمز الدخول لتحديث كلمة مروره</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">اسم الأستاذ (في التقرير)</label>
+                            <input type="text" id="acc-name" placeholder="مثال: Ustadh Ahmad" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#8E0D57]">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">رمز الدخول (Login ID)</label>
+                            <input type="text" id="acc-id" placeholder="مثال: SB2026" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#8E0D57]">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">كلمة المرور (Password)</label>
+                            <div class="flex gap-1">
+                                <input type="text" id="acc-pass" placeholder="كلمة المرور" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#8E0D57]">
+                                <button type="button" onclick="generateRandomPassword()" class="px-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs" title="توليد كلمة مرور عشوائية">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">الصلاحية (Role)</label>
+                            <select id="acc-role" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#8E0D57]">
+                                <option value="teacher">أستاذ (Teacher)</option>
+                                <option value="admin">مدير (Admin)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="px-4 py-1.5 rounded-lg bg-[#8E0D57] hover:bg-[#700a44] text-white text-xs font-bold shadow-xs transition">
+                            <i class="fa-solid fa-check mr-1"></i> حفظ الحساب وكلمة المرور
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Active Accounts List -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-800 mb-2">الحسابات المسجلة حالياً:</h4>
+                    <div id="accounts-list-container" class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden bg-white">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    </div><!-- End #main-app-wrapper -->
+
+    <script>
+        /**
+         * ============================================================================
+         * 0. AUTHENTICATION & TEACHER PASSWORD MANAGEMENT (ADMIN CONTROLLED)
+         * ============================================================================
+         */
+        let loginLang = 'en';
+        let loginDark = false;
+        let currentLoggedUser = null;
+
+        // Default initial accounts (Admin + Default Teacher SB2026)
+        const DEFAULT_ACCOUNTS = [
+            { id: 'Admin', name: 'Shawbo Mahmod (Principal)', password: 'admin2026', role: 'admin' },
+            { id: 'SB2026', name: 'Teacher SB2026', password: '123456', role: 'teacher' }
+        ];
+
+        async function getAllAccounts() {
+            const saved = await loadAssetFromDB('user_accounts_list');
+            if (saved && Array.isArray(saved) && saved.length > 0) {
+                return saved;
+            }
+            await saveAssetToDB('user_accounts_list', DEFAULT_ACCOUNTS);
+            return DEFAULT_ACCOUNTS;
+        }
+
+        function toggleLoginLanguage() {
+            loginLang = loginLang === 'en' ? 'ar' : 'en';
+            const card = document.getElementById('login-card');
+            const langBtn = document.getElementById('login-lang-btn');
+            const welcome = document.getElementById('login-welcome');
+            const subtitle = document.getElementById('login-subtitle');
+            const teacherLbl = document.getElementById('login-teacher-label');
+            const passLbl = document.getElementById('login-password-label');
+            const submitBtn = document.getElementById('login-submit-btn');
+            const forgotBtn = document.getElementById('login-forgot-btn');
+
+            if (loginLang === 'ar') {
+                card.dir = 'rtl';
+                langBtn.textContent = 'English';
+                welcome.textContent = 'مرحباً بعودتك';
+                subtitle.textContent = 'سجل الدخول للوصول إلى استمارات تقييم الطلاب.';
+                teacherLbl.textContent = 'رمز الأستاذ / المدير';
+                passLbl.textContent = 'كلمة المرور';
+                submitBtn.textContent = 'تسجيل الدخول';
+                forgotBtn.textContent = 'نسيت كلمة المرور؟ تواصل مع الإدارة';
+            } else {
+                card.dir = 'ltr';
+                langBtn.textContent = 'عربي';
+                welcome.textContent = 'Welcome back';
+                subtitle.textContent = 'Sign in to access student assessment reports.';
+                teacherLbl.textContent = 'Teacher ID / Admin';
+                passLbl.textContent = 'Password';
+                submitBtn.textContent = 'Login';
+                forgotBtn.textContent = 'Forgot password?';
+            }
+        }
+
+        function toggleLoginTheme() {
+            loginDark = !loginDark;
+            const screen = document.getElementById('login-screen');
+            const card = document.getElementById('login-card');
+            const title = document.getElementById('login-centre-title');
+            const welcome = document.getElementById('login-welcome');
+            const teacherLbl = document.getElementById('login-teacher-label');
+            const passLbl = document.getElementById('login-password-label');
+            const icon = document.querySelector('#login-theme-btn i');
+
+            if (loginDark) {
+                screen.className = 'fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-4 overflow-y-auto transition-colors duration-300';
+                card.classList.remove('bg-white');
+                card.classList.add('bg-slate-900', 'border-slate-800');
+                title.classList.replace('text-slate-900', 'text-white');
+                welcome.classList.replace('text-slate-900', 'text-white');
+                teacherLbl.classList.replace('text-slate-800', 'text-slate-200');
+                passLbl.classList.replace('text-slate-800', 'text-slate-200');
+                icon.className = 'fa-regular fa-sun text-amber-400';
+            } else {
+                screen.className = 'fixed inset-0 z-50 bg-gradient-to-b from-[#FFFDF7] via-[#FDF8EC] to-[#F8F1E1] flex flex-col items-center justify-center p-4 overflow-y-auto transition-colors duration-300';
+                card.classList.remove('bg-slate-900', 'border-slate-800');
+                card.classList.add('bg-white');
+                title.classList.replace('text-white', 'text-slate-900');
+                welcome.classList.replace('text-white', 'text-slate-900');
+                teacherLbl.classList.replace('text-slate-200', 'text-slate-800');
+                passLbl.classList.replace('text-slate-200', 'text-slate-800');
+                icon.className = 'fa-regular fa-moon';
+            }
+        }
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById('login-password-input');
+            const icon = document.getElementById('password-eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-regular fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-regular fa-eye';
+            }
+        }
+
+        async function handleLoginSubmit(e) {
+            e.preventDefault();
+            const enteredId = document.getElementById('login-teacher-input').value.trim();
+            const enteredPass = document.getElementById('login-password-input').value.trim();
+
+            const accounts = await getAllAccounts();
+            const matched = accounts.find(acc => acc.id.toLowerCase() === enteredId.toLowerCase() && acc.password === enteredPass);
+
+            if (!matched) {
+                showToast(loginLang === 'ar' ? 'رمز الدخول أو كلمة المرور غير صحيحة!' : 'Invalid Teacher ID or Password!', 'error');
+                return;
+            }
+
+            sessionStorage.setItem('firdaws_logged_user', JSON.stringify(matched));
+            enterMainApplication(matched);
+        }
+
+        function enterMainApplication(userObj) {
+            currentLoggedUser = userObj;
+            document.getElementById('login-screen').classList.add('hidden');
+            const appWrapper = document.getElementById('main-app-wrapper');
+            appWrapper.classList.remove('hidden');
+            appWrapper.classList.add('flex');
+
+            // Show Password Manager button only if logged in as Admin
+            const adminBtn = document.getElementById('admin-accounts-btn');
+            if (userObj.role === 'admin') {
+                adminBtn.classList.remove('hidden');
+            } else {
+                adminBtn.classList.add('hidden');
+            }
+
+            const teacherField = document.getElementById('field-teacher');
+            if (teacherField && !teacherField.value) {
+                teacherField.value = userObj.name || userObj.id;
+                onFormChange();
+            }
+            showToast(`Welcome, ${userObj.name || userObj.id}`, 'success');
+        }
+
+        function logoutUser() {
+            currentLoggedUser = null;
+            sessionStorage.removeItem('firdaws_logged_user');
+            document.getElementById('login-password-input').value = '';
+            document.getElementById('main-app-wrapper').classList.add('hidden');
+            document.getElementById('main-app-wrapper').classList.remove('flex');
+            document.getElementById('login-screen').classList.remove('hidden');
+        }
+
+        // --- Admin Password Manager Functions ---
+        async function toggleAccountsModal() {
+            const modal = document.getElementById('accounts-modal');
+            modal.classList.toggle('hidden');
+            if (!modal.classList.contains('hidden')) {
+                await renderAccountsList();
+            }
+        }
+
+        function generateRandomPassword() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let pass = 'FIC-';
+            for (let i = 0; i < 5; i++) {
+                pass += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            document.getElementById('acc-pass').value = pass;
+        }
+
+        async function saveUserAccount(e) {
+            e.preventDefault();
+            const name = document.getElementById('acc-name').value.trim();
+            const id = document.getElementById('acc-id').value.trim();
+            const password = document.getElementById('acc-pass').value.trim();
+            const role = document.getElementById('acc-role').value;
+
+            if (!name || !id || !password) return;
+
+            const accounts = await getAllAccounts();
+            const existingIdx = accounts.findIndex(a => a.id.toLowerCase() === id.toLowerCase());
+
+            if (existingIdx >= 0) {
+                accounts[existingIdx] = { id: accounts[existingIdx].id, name, password, role };
+                showToast(`تم تحديث كلمة مرور وبيانات (${id}) بنجاح`, 'success');
+            } else {
+                accounts.push({ id, name, password, role });
+                showToast(`تم إضافة حساب الأستاذ (${name}) بنجاح`, 'success');
+            }
+
+            await saveAssetToDB('user_accounts_list', accounts);
+            document.getElementById('acc-name').value = '';
+            document.getElementById('acc-id').value = '';
+            document.getElementById('acc-pass').value = '';
+            await renderAccountsList();
+        }
+
+        async function renderAccountsList() {
+            const container = document.getElementById('accounts-list-container');
+            const accounts = await getAllAccounts();
+
+            container.innerHTML = accounts.map(acc => `
+                <div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50 transition">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-xs text-slate-900">${escapeHtml(acc.name)}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${acc.role === 'admin' ? 'bg-[#8E0D57] text-[#F5B700]' : 'bg-sky-100 text-sky-800'}">
+                                ${acc.role === 'admin' ? 'Admin' : 'Teacher'}
+                            </span>
+                        </div>
+                        <div class="text-[11px] text-slate-600 mt-1 flex items-center gap-3">
+                            <span>Login ID: <strong class="text-slate-900 font-mono">${escapeHtml(acc.id)}</strong></span>
+                            <span>Password: <strong class="text-[#8E0D57] font-mono bg-pink-50 px-1.5 py-0.5 rounded">${escapeHtml(acc.password)}</strong></span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="copyCredentials('${escapeHtml(acc.name)}', '${escapeHtml(acc.id)}', '${escapeHtml(acc.password)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition" title="نسخ بيانات الدخول لإرسالها للأستاذ">
+                            <i class="fa-regular fa-copy mr-1"></i> نسخ لإرسالها
+                        </button>
+                        <button type="button" onclick="prefillEditAccount('${escapeHtml(acc.id)}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold transition" title="تغيير كلمة المرور">
+                            <i class="fa-solid fa-pen mr-1"></i> تغيير الباسوورد
+                        </button>
+                        ${acc.id.toLowerCase() !== 'admin' ? `
+                        <button type="button" onclick="deleteUserAccount('${escapeHtml(acc.id)}')" class="px-2 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 text-xs transition" title="حذف الحساب">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function prefillEditAccount(id) {
+            const accounts = await getAllAccounts();
+            const acc = accounts.find(a => a.id === id);
+            if (!acc) return;
+            document.getElementById('acc-name').value = acc.name;
+            document.getElementById('acc-id').value = acc.id;
+            document.getElementById('acc-pass').value = acc.password;
+            document.getElementById('acc-role').value = acc.role;
+            document.getElementById('acc-pass').focus();
+            showToast(`عدّل كلمة المرور في الأعلى ثم اضغط حفظ`, 'info');
+        }
+
+        async function deleteUserAccount(id) {
+            const accounts = await getAllAccounts();
+            const filtered = accounts.filter(a => a.id !== id);
+            await saveAssetToDB('user_accounts_list', filtered);
+            await renderAccountsList();
+            showToast(`تم حذف الحساب (${id})`, 'info');
+        }
+
+        function copyCredentials(name, id, password) {
+            const textToCopy = `Firdaws Islamic Centre Madrasah - Assessment System\nTeacher: ${name}\nLogin ID: ${id}\nPassword: ${password}`;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`تم نسخ بيانات الدخول الخاصة بـ (${name})! يمكنك لصقها وإرسالها له الآن`, 'success');
+        }
+
+        /**
+         * ============================================================================
+         * 1. LANDSCAPE A4 PDF COORDINATE MAPPING (841.89 wide x 595.28 high pt)
+         * ============================================================================
+         * Matches the exact Landscape A4 dimensions of AHSAN QAWAED ASSESSMENT AAMER_2.pdf
+         * and the Firdaws Islamic Centre brand colors (Gold #F5B700, Maroon #8E0D57, Blue #0095D9).
+         */
+        const RATINGS = ['Excellent', 'Good', 'Developing', 'Not yet'];
+
+        // Page 1 Qawaed Skills (9 rows in Landscape A4)
+        const QAWAED_SKILLS = [
+            { id: 'arabic_letters', name: 'Arabic letters', desc: 'Names and recognizes letters and their different forms.', y: 344 },
+            { id: 'harakat', name: 'Harakat', desc: 'Reads Fatha, Kasra and Damma with correct short sounds.', y: 318 },
+            { id: 'joining_letters', name: 'Joining letters', desc: 'Joins letters correctly and reads simple words.', y: 292 },
+            { id: 'sukoon', name: 'Sukoon', desc: 'Reads letters with Sukoon without adding a vowel.', y: 266 },
+            { id: 'tanween', name: 'Tanween', desc: 'Reads Fathatain, Kasratain and Dammatain correctly.', y: 240 },
+            { id: 'shaddah', name: 'Shaddah', desc: 'Recognizes Shaddah and gives the letter its correct doubled sound.', y: 214 },
+            { id: 'madd', name: 'Madd', desc: 'Recognizes Madd letters and reads long vowels correctly.', y: 188 },
+            { id: 'combined_reading', name: 'Combined reading', desc: 'Reads lesson examples combining Harakat, Sukoon, Tanween, Shaddah and Madd.', y: 158 },
+            { id: 'fluency', name: 'Fluency', desc: 'Reads the current lesson smoothly, accurately and without frequent prompting.', y: 126 }
+        ];
+
+        // Page 2 Overall Reading Progress (6 levels in Landscape A4)
+        const READING_LEVELS = [
+            { id: '1', label: '1 - Beginner', desc: 'Recognises Arabic letters and is learning their sounds.', y: 525 },
+            { id: '2', label: '2 - Basic', desc: 'Reads letters with Harakat, Sukoon and Tanween.', y: 507 },
+            { id: '3', label: '3 - Developing', desc: 'Joins letters and reads Qaida lessons and words.', y: 489 },
+            { id: '4', label: "4 - Qur'an reader", desc: 'Reads from the Mushaf with improving accuracy.', y: 471 },
+            { id: '5', label: '5 - Fluent', desc: 'Reads smoothly and applies taught Tajweed.', y: 453 },
+            { id: '6', label: '6 - Advanced', desc: 'Reads confidently, accurately and independently.', y: 435 }
+        ];
+
+        // Page 2 Arabic Language & Islamic Studies (10 rows in Landscape A4)
+        const ARABIC_ISLAMIC_SKILLS = [
+            { id: 'ar_letters', subject: 'ARABIC', area: 'Letters and sounds', desc: 'Recognise Arabic letters and pronounce them correctly.', y: 368 },
+            { id: 'ar_reading', subject: 'ARABIC', area: 'Reading', desc: 'Read familiar Arabic words and simple sentences.', y: 348 },
+            { id: 'ar_vocab', subject: 'ARABIC', area: 'Vocabulary', desc: 'Understand and use familiar Arabic words and expressions.', y: 328 },
+            { id: 'ar_speaking', subject: 'ARABIC', area: 'Speaking and understanding', desc: 'Understand simple questions and respond using appropriate Arabic.', y: 308 },
+            { id: 'ar_writing', subject: 'ARABIC', area: 'Writing', desc: 'Form Arabic letters correctly and write familiar words.', y: 288 },
+            { id: 'is_beliefs', subject: 'ISLAMIC STUDIES', area: 'Basic beliefs', desc: 'Explain basic Islamic beliefs and recognise Allah as the Creator.', y: 268 },
+            { id: 'is_pillars', subject: 'ISLAMIC STUDIES', area: 'Pillars of Islam', desc: 'Name the Five Pillars of Islam and give a simple explanation of them.', y: 248 },
+            { id: 'is_wudu', subject: 'ISLAMIC STUDIES', area: 'Wudu and Salah', desc: 'Describe the steps of wudu and demonstrate knowledge of the daily prayers.', y: 228 },
+            { id: 'is_seerah', subject: 'ISLAMIC STUDIES', area: 'Seerah and Islamic knowledge', desc: 'Recall key facts about Prophet Muhammad and important events from his life.', y: 208 },
+            { id: 'is_duas', subject: 'ISLAMIC STUDIES', area: 'Duas and manners', desc: 'Know selected daily duas and demonstrate good Islamic manners.', y: 188 }
+        ];
+
+        // Page 2 Overall Assessment (2 rows in Landscape A4)
+        const OVERALL_ASSESSMENT_ROWS = [
+            { id: 'overall_arabic', subject: 'Arabic', textbook: 'Learn Arabic - Book Two', desc: 'Overall Arabic language level and progress', y: 132 },
+            { id: 'overall_islamic', subject: 'Islamic Studies', textbook: 'Safar - Learn About Islam, Textbook 1', desc: 'Overall understanding and progress in Islamic Studies', y: 110 }
+        ];
+
+        // Exact X column centers for Landscape A4 (841.89 pt wide)
+        const PAGE1_RATING_X = {
+            'Excellent': 565,
+            'Good': 635,
+            'Developing': 705,
+            'Not yet': 775
+        };
+
+        const PAGE2_RATING_X = {
+            'Excellent': 575,
+            'Good': 642,
+            'Developing': 710,
+            'Not yet': 778
+        };
+
+        // Program Track Checkbox Coordinates on Landscape Page 1
+        const PROGRAM_TRACK_COORDS = {
+            'Ahsan Qawaed': { x: 85, y: 472 },
+            'Qaida Noorania': { x: 265, y: 472 },
+            'Tajweed': { x: 455, y: 472 },
+            "Qur'an Reading": { x: 615, y: 472 }
+        };
+
+        /**
+         * ============================================================================
+         * 2. APPLICATION STATE & INDEXED-DB LOCAL STORAGE
+         * ============================================================================
+         */
+        let originalPdfBytes = null;
+        let cachedLogoPngBytes = null;
+        let previewRenderTimer = null;
+        let currentPreviewMode = 1;
+        let currentEditingId = null;
+        let offsetX = 0;
+        let offsetY = 0;
+        let db = null;
+
+        const DB_NAME = 'FirdawsAssessmentLandscapeDB';
+        const DB_VERSION = 1;
+        const STORE_STUDENTS = 'students';
+        const STORE_ASSETS = 'assets';
+
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (e) => {
+                    const database = e.target.result;
+                    if (!database.objectStoreNames.contains(STORE_STUDENTS)) {
+                        database.createObjectStore(STORE_STUDENTS, { keyPath: 'id' });
+                    }
+                    if (!database.objectStoreNames.contains(STORE_ASSETS)) {
+                        database.createObjectStore(STORE_ASSETS, { keyPath: 'key' });
+                    }
+                };
+                request.onsuccess = (e) => {
+                    db = e.target.result;
+                    resolve(db);
+                };
+                request.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function saveAssetToDB(key, arrayBuffer) {
+            if (!db) return;
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_ASSETS, 'readwrite');
+                tx.objectStore(STORE_ASSETS).put({ key, data: arrayBuffer });
+                tx.oncomplete = () => resolve();
+                tx.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function loadAssetFromDB(key) {
+            if (!db) return null;
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_ASSETS, 'readonly');
+                const req = tx.objectStore(STORE_ASSETS).get(key);
+                req.onsuccess = () => resolve(req.result ? req.result.data : null);
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function getAllStudentsFromDB() {
+            if (!db) return [];
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_STUDENTS, 'readonly');
+                const req = tx.objectStore(STORE_STUDENTS).getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function putStudentInDB(studentObj) {
+            if (!db) return;
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_STUDENTS, 'readwrite');
+                tx.objectStore(STORE_STUDENTS).put(studentObj);
+                tx.oncomplete = () => resolve();
+                tx.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function deleteStudentFromDB(id) {
+            if (!db) return;
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_STUDENTS, 'readwrite');
+                tx.objectStore(STORE_STUDENTS).delete(id);
+                tx.oncomplete = () => resolve();
+                tx.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 3. RASTERIZE OFFICIAL FIRDAWS LOGO SVG TO HIGH-DPI PNG FOR PDF EMBEDDING
+         * ============================================================================
+         */
+        async function getFirdawsLogoPngBytes() {
+            if (cachedLogoPngBytes) return cachedLogoPngBytes;
+            const svgEl = document.getElementById('firdaws-logo-svg');
+            const svgData = new XMLSerializer().serializeToString(svgEl);
+            const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 480;
+                    canvas.height = 480;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, 480, 480);
+                    URL.revokeObjectURL(url);
+                    canvas.toBlob(async (blob) => {
+                        cachedLogoPngBytes = await blob.arrayBuffer();
+                        resolve(cachedLogoPngBytes);
+                    }, 'image/png');
+                };
+                img.src = url;
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 4. LANDSCAPE A4 TEMPLATE GENERATOR (841.89 x 595.28 pt) WITH BRAND COLORS & LOGO
+         * ============================================================================
+         */
+        async function createFallbackTemplatePDF() {
+            const { PDFDocument, StandardFonts, rgb } = PDFLib;
+            const pdfDoc = await PDFDocument.create();
+            const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+            const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+            // Official Firdaws Brand Colors matching the uploaded logo & PDF
+            const gold = rgb(0.96, 0.72, 0.0);         // #F5B700
+            const maroon = rgb(0.56, 0.05, 0.34);       // #8E0D57
+            const skyBlue = rgb(0.0, 0.58, 0.85);       // #0095D9
+            const softGoldBg = rgb(0.99, 0.96, 0.86);   // Light warm gold tint
+            const borderGray = rgb(0.75, 0.75, 0.75);
+            const darkText = rgb(0.1, 0.1, 0.1);
+            const mutedText = rgb(0.35, 0.35, 0.35);
+
+            // Embed high-DPI Firdaws Logo
+            let logoImage = null;
+            try {
+                const pngBytes = await getFirdawsLogoPngBytes();
+                logoImage = await pdfDoc.embedPng(pngBytes);
+            } catch (e) {
+                console.warn('Logo embed fallback:', e);
+            }
+
+            // ---------------- PAGE 1 (A4 LANDSCAPE: 841.89 x 595.28) ----------------
+            const p1 = pdfDoc.addPage([841.89, 595.28]);
+
+            // Top Gold Accent Bar
+            p1.drawRectangle({ x: 35, y: 572, width: 771.89, height: 4, color: gold });
+
+            // Official Firdaws Logo on Top Left
+            if (logoImage) {
+                p1.drawImage(logoImage, { x: 42, y: 506, width: 62, height: 62 });
+            } else {
+                p1.drawCircle({ x: 73, y: 537, size: 28, borderColor: gold, borderWidth: 3 });
+            }
+
+            // Title Header
+            p1.drawText('FIRDAWS ISLAMIC CENTRE MADRASAH', { x: 118, y: 545, size: 17, font: fontBold, color: maroon });
+            p1.drawText("QUR'AN READER CLASSES SIMPLIFIED ASSESSMENT REPORT", { x: 118, y: 526, size: 11.5, font: fontBold, color: skyBlue });
+            p1.drawText('Firdaws Islamic Centre • 2022', { x: 118, y: 511, size: 8.5, font: fontReg, color: mutedText });
+
+            // Student Details Banner
+            p1.drawRectangle({ x: 35, y: 486, width: 771.89, height: 18, color: maroon });
+            p1.drawText('STUDENT DETAILS & ASSESSMENT SCALE', { x: 44, y: 491, size: 9.5, font: fontBold, color: rgb(1, 1, 1) });
+
+            // Program Tracks Row
+            p1.drawRectangle({ x: 35, y: 462, width: 771.89, height: 24, borderColor: borderGray, borderWidth: 0.8 });
+            const tracks = [
+                { label: 'Ahsan Qawaed', x: 80 },
+                { label: 'Qaida Noorania', x: 260 },
+                { label: 'Tajweed', x: 450 },
+                { label: "Qur'an Reading", x: 610 }
+            ];
+            tracks.forEach(t => {
+                p1.drawRectangle({ x: t.x, y: 468, width: 11, height: 11, borderColor: maroon, borderWidth: 1 });
+                p1.drawText(t.label, { x: t.x + 17, y: 470, size: 9.5, font: fontBold, color: darkText });
+            });
+
+            // 8 Fields Grid (2 rows x 4 columns in Landscape for spacious fit)
+            // Row 1: Student | Class | Date | Book
+            // Row 2: Age | Teacher | Term | Lesson / page
+            const colWidths = [193, 193, 193, 192.89];
+            const colX = [35, 228, 421, 614];
+            const row1Labels = ['Student:', 'Class:', 'Date:', 'Book:'];
+            const row2Labels = ['Age:', 'Teacher:', 'Term:', 'Lesson / page:'];
+
+            for (let c = 0; c < 4; c++) {
+                // Row 1
+                p1.drawRectangle({ x: colX[c], y: 440, width: colWidths[c], height: 22, borderColor: borderGray, borderWidth: 0.8 });
+                p1.drawText(row1Labels[c], { x: colX[c] + 6, y: 447, size: 9, font: fontBold, color: maroon });
+                // Row 2
+                p1.drawRectangle({ x: colX[c], y: 418, width: colWidths[c], height: 22, borderColor: borderGray, borderWidth: 0.8 });
+                p1.drawText(row2Labels[c], { x: colX[c] + 6, y: 425, size: 9, font: fontBold, color: maroon });
+            }
+
+            // Rating Legend
+            p1.drawText('Rating: Excellent = accurate and independent | Good = minor errors | Developing = needs support | Not yet = not demonstrated', {
+                x: 35, y: 404, size: 8, font: fontReg, color: mutedText
+            });
+
+            // Section 1 Table Header
+            p1.drawRectangle({ x: 35, y: 382, width: 771.89, height: 18, color: maroon });
+            p1.drawText('1. AHSAN QAWAED - KNOWLEDGE & READING ASSESSMENT', { x: 44, y: 387, size: 9.5, font: fontBold, color: rgb(1, 1, 1) });
+
+            // Column Headers
+            p1.drawRectangle({ x: 35, y: 362, width: 771.89, height: 20, color: softGoldBg, borderColor: borderGray, borderWidth: 0.8 });
+            p1.drawText('Skill / topic', { x: 44, y: 368, size: 8.5, font: fontBold, color: darkText });
+            p1.drawText('What the student should demonstrate', { x: 175, y: 368, size: 8.5, font: fontBold, color: darkText });
+            p1.drawText('Excellent', { x: 545, y: 368, size: 8.5, font: fontBold, color: darkText });
+            p1.drawText('Good', { x: 623, y: 368, size: 8.5, font: fontBold, color: darkText });
+            p1.drawText('Developing', { x: 682, y: 368, size: 8.5, font: fontBold, color: darkText });
+            p1.drawText('Not yet', { x: 760, y: 368, size: 8.5, font: fontBold, color: darkText });
+
+            // Draw Qawaed 9 Rows
+            const rowHeightsP1 = [26, 26, 26, 26, 26, 26, 26, 32, 32];
+            let currY = 362;
+            QAWAED_SKILLS.forEach((sk, idx) => {
+                const h = rowHeightsP1[idx];
+                currY -= h;
+                p1.drawRectangle({ x: 35, y: currY, width: 771.89, height: h, borderColor: borderGray, borderWidth: 0.8 });
+                [168, 530, 600, 670, 740].forEach(vx => {
+                    p1.drawLine({ start: { x: vx, y: currY }, end: { x: vx, y: currY + h }, thickness: 0.8, color: borderGray });
+                });
+                p1.drawText(sk.name, { x: 44, y: currY + h - 16, size: 8.5, font: fontBold, color: darkText });
+                const descLines = wrapText(sk.desc, 68);
+                descLines.forEach((line, li) => {
+                    p1.drawText(line, { x: 175, y: currY + h - 15 - (li * 10), size: 8.2, font: fontReg, color: darkText });
+                });
+            });
+
+            // Footer P1
+            p1.drawLine({ start: { x: 35, y: 34 }, end: { x: 806.89, y: 34 }, thickness: 1.5, color: gold });
+            p1.drawText("Firdaws Islamic Centre Madrasah Qur'an Reader Classes", { x: 310, y: 20, size: 8.5, font: fontBold, color: maroon });
+
+            // ---------------- PAGE 2 (A4 LANDSCAPE: 841.89 x 595.28) ----------------
+            const p2 = pdfDoc.addPage([841.89, 595.28]);
+
+            // Top Gold Accent Bar
+            p2.drawRectangle({ x: 35, y: 572, width: 771.89, height: 4, color: gold });
+
+            // Overall Reading Progress Header
+            p2.drawRectangle({ x: 35, y: 550, width: 771.89, height: 18, color: maroon });
+            p2.drawText('OVERALL READING PROGRESS', { x: 44, y: 555, size: 9.5, font: fontBold, color: rgb(1, 1, 1) });
+
+            p2.drawRectangle({ x: 35, y: 534, width: 771.89, height: 16, color: softGoldBg, borderColor: borderGray, borderWidth: 0.8 });
+            p2.drawText('Level', { x: 44, y: 538, size: 8.2, font: fontBold, color: darkText });
+            p2.drawText('Description', { x: 185, y: 538, size: 8.2, font: fontBold, color: darkText });
+            p2.drawText('Select', { x: 755, y: 538, size: 8.2, font: fontBold, color: darkText });
+
+            let y2 = 534;
+            READING_LEVELS.forEach(lvl => {
+                y2 -= 18;
+                p2.drawRectangle({ x: 35, y: y2, width: 771.89, height: 18, borderColor: borderGray, borderWidth: 0.8 });
+                [178, 735].forEach(vx => {
+                    p2.drawLine({ start: { x: vx, y: y2 }, end: { x: vx, y: y2 + 18 }, thickness: 0.8, color: borderGray });
+                });
+                p2.drawText(lvl.label, { x: 44, y: y2 + 5, size: 8.2, font: fontBold, color: darkText });
+                p2.drawText(lvl.desc, { x: 185, y: y2 + 5, size: 8.2, font: fontReg, color: darkText });
+            });
+
+            // Section 2: Arabic Language & Islamic Studies
+            p2.drawRectangle({ x: 35, y: 404, width: 771.89, height: 18, color: maroon });
+            p2.drawText('2. ARABIC LANGUAGE & ISLAMIC STUDIES ASSESSMENT', { x: 44, y: 409, size: 9.5, font: fontBold, color: rgb(1, 1, 1) });
+
+            p2.drawText('Assessment scale: Excellent = accurate and independent | Good = minor errors | Developing = needs support | Not yet = not demonstrated', {
+                x: 35, y: 392, size: 7.8, font: fontReg, color: mutedText
+            });
+
+            p2.drawRectangle({ x: 35, y: 374, width: 771.89, height: 16, color: softGoldBg, borderColor: borderGray, borderWidth: 0.8 });
+            p2.drawText('Subject', { x: 42, y: 378, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Assessment area', { x: 135, y: 378, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Teacher assesses whether the child can...', { x: 275, y: 378, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Excellent', { x: 555, y: 378, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Good', { x: 630, y: 378, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Developing', { x: 688, y: 378, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Not yet', { x: 763, y: 378, size: 8, font: fontBold, color: darkText });
+
+            let cy2 = 374;
+            ARABIC_ISLAMIC_SKILLS.forEach((sk) => {
+                const h = 20;
+                cy2 -= h;
+                p2.drawRectangle({ x: 35, y: cy2, width: 771.89, height: h, borderColor: borderGray, borderWidth: 0.8 });
+                [128, 268, 542, 608, 676, 744].forEach(vx => {
+                    p2.drawLine({ start: { x: vx, y: cy2 }, end: { x: vx, y: cy2 + h }, thickness: 0.8, color: borderGray });
+                });
+                p2.drawText(sk.subject, { x: 42, y: cy2 + 6, size: 7.5, font: fontBold, color: sk.subject === 'ARABIC' ? skyBlue : maroon });
+                p2.drawText(sk.area, { x: 135, y: cy2 + 6, size: 7.8, font: fontBold, color: darkText });
+                p2.drawText(sk.desc, { x: 275, y: cy2 + 6, size: 7.6, font: fontReg, color: darkText });
+            });
+
+            // Overall Assessment Table
+            p2.drawText('Overall assessment', { x: 35, y: 158, size: 9, font: fontBold, color: maroon });
+            p2.drawRectangle({ x: 35, y: 140, width: 771.89, height: 16, color: softGoldBg, borderColor: borderGray, borderWidth: 0.8 });
+            p2.drawText('Subject', { x: 42, y: 144, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Textbook followed', { x: 135, y: 144, size: 8, font: fontBold, color: darkText });
+            p2.drawText('General level of the child', { x: 325, y: 144, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Excellent', { x: 555, y: 144, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Good', { x: 630, y: 144, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Developing', { x: 688, y: 144, size: 8, font: fontBold, color: darkText });
+            p2.drawText('Not yet', { x: 763, y: 144, size: 8, font: fontBold, color: darkText });
+
+            let ovy = 140;
+            OVERALL_ASSESSMENT_ROWS.forEach((ov) => {
+                const h = 22;
+                ovy -= h;
+                p2.drawRectangle({ x: 35, y: ovy, width: 771.89, height: h, borderColor: borderGray, borderWidth: 0.8 });
+                [128, 318, 542, 608, 676, 744].forEach(vx => {
+                    p2.drawLine({ start: { x: vx, y: ovy }, end: { x: vx, y: ovy + h }, thickness: 0.8, color: borderGray });
+                });
+                p2.drawText(ov.subject, { x: 42, y: ovy + 7, size: 8, font: fontBold, color: darkText });
+                p2.drawText(ov.textbook, { x: 135, y: ovy + 7, size: 7.8, font: fontReg, color: darkText });
+                p2.drawText(ov.desc, { x: 325, y: ovy + 7, size: 7.8, font: fontReg, color: darkText });
+            });
+
+            // Examiner & Comments Box
+            p2.drawText('Examiner: Shawbo Mahmod (Principal)', { x: 35, y: 80, size: 8.8, font: fontBold, color: maroon });
+            p2.drawRectangle({ x: 35, y: 38, width: 771.89, height: 36, borderColor: borderGray, borderWidth: 0.8 });
+            p2.drawText("Teacher/Examiner's comment:", { x: 42, y: 63, size: 8.2, font: fontBold, color: darkText });
+
+            // Footer P2
+            p2.drawLine({ start: { x: 35, y: 30 }, end: { x: 806.89, y: 30 }, thickness: 1.5, color: gold });
+            p2.drawText("Firdaws Islamic Centre Madrasah Qur'an Reader Classes", { x: 310, y: 17, size: 8.5, font: fontBold, color: maroon });
+
+            return await pdfDoc.save();
+        }
+
+        function wrapText(text, maxChars) {
+            if (!text) return [];
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = '';
+            words.forEach(word => {
+                if ((currentLine + word).length > maxChars) {
+                    if (currentLine) lines.push(currentLine.trim());
+                    currentLine = word + ' ';
+                } else {
+                    currentLine += word + ' ';
+                }
+            });
+            if (currentLine.trim()) lines.push(currentLine.trim());
+            return lines;
+        }
+
+        /**
+         * ============================================================================
+         * 4. PDF OVERLAY ENGINE (pdf-lib) FOR A4 LANDSCAPE
+         * ============================================================================
+         */
+        async function buildOverlayPDF(data) {
+            const { PDFDocument, StandardFonts, rgb } = PDFLib;
+
+            // Load original PDF template bytes (or fallback Landscape template)
+            const baseBytes = originalPdfBytes || await createFallbackTemplatePDF();
+            const pdfDoc = await PDFDocument.load(baseBytes);
+
+            const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+            const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+            const inkColor = rgb(0.56, 0.05, 0.34);     // Firdaws Maroon for filled details
+            const checkColor = rgb(0.09, 0.40, 0.20);   // Firdaws Emerald Green for checkmarks
+
+            const pages = pdfDoc.getPages();
+            const page1 = pages[0];
+            const page2 = pages[1] || pages[0];
+
+            // Helper to draw a crisp vector checkmark centered at (cx, cy)
+            const drawCheckmark = (page, cx, cy, color = checkColor) => {
+                const x = cx + offsetX;
+                const y = cy + offsetY;
+                page.drawLine({
+                    start: { x: x - 5, y: y },
+                    end: { x: x - 1.5, y: y - 4 },
+                    thickness: 2.1,
+                    color
+                });
+                page.drawLine({
+                    start: { x: x - 1.5, y: y - 4 },
+                    end: { x: x + 6, y: y + 5 },
+                    thickness: 2.1,
+                    color
+                });
+            };
+
+            // Helper to draw text with calibration offset
+            const drawFieldText = (page, text, x, y, size = 9, isBold = true, maxWidth = 140) => {
+                if (!text) return;
+                let str = String(text).trim();
+                while (str.length > 3 && fontBold.widthOfTextAtSize(str, size) > maxWidth) {
+                    str = str.slice(0, -1);
+                }
+                page.drawText(str, {
+                    x: x + offsetX,
+                    y: y + offsetY,
+                    size,
+                    font: isBold ? fontBold : fontReg,
+                    color: inkColor
+                });
+            };
+
+            // ---------------- PAGE 1 OVERLAYS (LANDSCAPE A4) ----------------
+            // 1. Program Tracks Checkmarks
+            if (Array.isArray(data.programTracks)) {
+                data.programTracks.forEach(track => {
+                    const pt = PROGRAM_TRACK_COORDS[track];
+                    if (pt) drawCheckmark(page1, pt.x, pt.y, inkColor);
+                });
+            }
+
+            // 2. Student Details (8 fields in Landscape 4-column grid)
+            drawFieldText(page1, data.student, 84,  447, 9, true, 138);
+            drawFieldText(page1, data.class,   266, 447, 9, true, 148);
+            drawFieldText(page1, data.date,    455, 447, 9, true, 152);
+            drawFieldText(page1, data.book,    648, 447, 9, true, 152);
+
+            drawFieldText(page1, data.age,     68,  425, 9, true, 152);
+            drawFieldText(page1, data.teacher, 276, 425, 9, true, 138);
+            drawFieldText(page1, data.term,    455, 425, 9, true, 152);
+            drawFieldText(page1, data.lesson,  688, 425, 9, true, 114);
+
+            // 3. Ahsan Qawaed 9 Skills Ratings
+            QAWAED_SKILLS.forEach(skill => {
+                const selectedRating = data.qawaed?.[skill.id];
+                if (selectedRating && PAGE1_RATING_X[selectedRating]) {
+                    drawCheckmark(page1, PAGE1_RATING_X[selectedRating], skill.y);
+                }
+            });
+
+            // ---------------- PAGE 2 OVERLAYS (LANDSCAPE A4) ----------------
+            // 4. Overall Reading Progress Level (1 to 6)
+            if (data.readingLevel) {
+                const lvlObj = READING_LEVELS.find(l => l.id === data.readingLevel);
+                if (lvlObj) {
+                    drawCheckmark(page2, 770, lvlObj.y);
+                }
+            }
+
+            // 5. Arabic Language & Islamic Studies (10 rows)
+            ARABIC_ISLAMIC_SKILLS.forEach(skill => {
+                const selectedRating = data.arabicIslamic?.[skill.id];
+                if (selectedRating && PAGE2_RATING_X[selectedRating]) {
+                    drawCheckmark(page2, PAGE2_RATING_X[selectedRating], skill.y);
+                }
+            });
+
+            // 6. Overall Assessment (2 rows)
+            OVERALL_ASSESSMENT_ROWS.forEach(row => {
+                const selectedRating = data.overall?.[row.id];
+                if (selectedRating && PAGE2_RATING_X[selectedRating]) {
+                    drawCheckmark(page2, PAGE2_RATING_X[selectedRating], row.y);
+                }
+            });
+
+            // 7. Teacher / Examiner's Comment
+            if (data.comment) {
+                const commentLines = wrapText(data.comment, 135).slice(0, 2);
+                commentLines.forEach((line, idx) => {
+                    page2.drawText(line, {
+                        x: 44 + offsetX,
+                        y: (52 - (idx * 10)) + offsetY,
+                        size: 8.5,
+                        font: fontReg,
+                        color: inkColor
+                    });
+                });
+            }
+
+            return await pdfDoc.save();
+        }
+
+        /**
+         * ============================================================================
+         * 5. LIVE PREVIEW RENDERER (PDF.js -> High-DPI HTML5 Canvas)
+         * ============================================================================
+         */
+        async function renderLivePreview() {
+            try {
+                const formData = collectFormData();
+                const filledPdfBytes = await buildOverlayPDF(formData);
+
+                const loadingTask = pdfjsLib.getDocument({ data: filledPdfBytes });
+                const pdf = await loadingTask.promise;
+
+                // Render Page 1
+                await renderPdfPageToCanvas(pdf, 1, document.getElementById('preview-canvas-1'));
+
+                // Render Page 2
+                if (pdf.numPages >= 2) {
+                    await renderPdfPageToCanvas(pdf, 2, document.getElementById('preview-canvas-2'));
+                }
+            } catch (err) {
+                console.error('Preview render error:', err);
+            }
+        }
+
+        async function renderPdfPageToCanvas(pdf, pageNum, canvas) {
+            const page = await pdf.getPage(pageNum);
+            const scale = 2.0; // High resolution for crisp text & checkmarks
+            const viewport = page.getViewport({ scale });
+
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+
+            const ctx = canvas.getContext('2d');
+            await page.render({ canvasContext: ctx, viewport }).promise;
+        }
+
+        function onFormChange() {
+            clearTimeout(previewRenderTimer);
+            previewRenderTimer = setTimeout(() => {
+                renderLivePreview();
+            }, 120);
+        }
+
+        function switchPreviewPage(mode) {
+            currentPreviewMode = mode;
+            const w1 = document.getElementById('preview-wrapper-1');
+            const w2 = document.getElementById('preview-wrapper-2');
+            const b1 = document.getElementById('btn-page-1');
+            const b2 = document.getElementById('btn-page-2');
+            const bBoth = document.getElementById('btn-page-both');
+
+            [b1, b2, bBoth].forEach(b => {
+                b.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+            });
+
+            if (mode === 1) {
+                w1.classList.remove('hidden');
+                w2.classList.add('hidden');
+                b1.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+            } else if (mode === 2) {
+                w1.classList.add('hidden');
+                w2.classList.remove('hidden');
+                b2.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+            } else {
+                w1.classList.remove('hidden');
+                w2.classList.remove('hidden');
+                bBoth.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 6. UI BUILDERS FOR ASSESSMENT TABLES
+         * ============================================================================
+         */
+        function buildAssessmentUI() {
+            // 1. Page 1: Ahsan Qawaed Skills
+            const qawaedContainer = document.getElementById('qawaed-skills-container');
+            qawaedContainer.innerHTML = QAWAED_SKILLS.map(skill => `
+                <div class="p-3 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex-1 pr-2">
+                        <div class="font-semibold text-xs text-slate-900">${skill.name}</div>
+                        <div class="text-[11px] text-slate-500 leading-snug">${skill.desc}</div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1 shrink-0">
+                        ${RATINGS.map(r => `
+                            <div>
+                                <input type="radio" name="qawaed_${skill.id}" id="qawaed_${skill.id}_${r}" value="${r}" class="rating-radio hidden" onchange="onFormChange()">
+                                <label for="qawaed_${skill.id}_${r}" class="block text-center cursor-pointer text-[11px] py-1.5 px-2 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition select-none">
+                                    ${r === 'Developing' ? 'Devel.' : r}
+                                </label>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            // 2. Page 2: Overall Reading Progress
+            const progressContainer = document.getElementById('reading-progress-container');
+            progressContainer.innerHTML = READING_LEVELS.map(lvl => `
+                <label class="flex items-center gap-3 p-2.5 rounded-lg border border-slate-200 hover:bg-amber-50/40 cursor-pointer transition has-[:checked]:bg-amber-50 has-[:checked]:border-amber-500">
+                    <input type="radio" name="reading_level" value="${lvl.id}" class="w-4 h-4 text-amber-600 focus:ring-amber-500" onchange="onFormChange()">
+                    <div class="flex-1">
+                        <span class="font-bold text-xs text-slate-900">${lvl.label}:</span>
+                        <span class="text-xs text-slate-600 ml-1">${lvl.desc}</span>
+                    </div>
+                </label>
+            `).join('');
+
+            // 3. Page 2: Arabic Language & Islamic Studies
+            const aiContainer = document.getElementById('arabic-islamic-container');
+            aiContainer.innerHTML = ARABIC_ISLAMIC_SKILLS.map(skill => `
+                <div class="p-3 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex-1 pr-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${skill.subject === 'ARABIC' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}">
+                                ${skill.subject}
+                            </span>
+                            <span class="font-semibold text-xs text-slate-900">${skill.area}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 leading-snug mt-0.5">${skill.desc}</div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1 shrink-0">
+                        ${RATINGS.map(r => `
+                            <div>
+                                <input type="radio" name="ai_${skill.id}" id="ai_${skill.id}_${r}" value="${r}" class="rating-radio hidden" onchange="onFormChange()">
+                                <label for="ai_${skill.id}_${r}" class="block text-center cursor-pointer text-[11px] py-1.5 px-2 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition select-none">
+                                    ${r === 'Developing' ? 'Devel.' : r}
+                                </label>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            // 4. Page 2: Overall Assessment
+            const ovContainer = document.getElementById('overall-assessment-container');
+            ovContainer.innerHTML = OVERALL_ASSESSMENT_ROWS.map(row => `
+                <div class="p-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex-1 pr-2">
+                        <div class="font-bold text-xs text-slate-900">${row.subject} <span class="font-normal text-slate-500">(${row.textbook})</span></div>
+                        <div class="text-[11px] text-slate-500">${row.desc}</div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1 shrink-0">
+                        ${RATINGS.map(r => `
+                            <div>
+                                <input type="radio" name="ov_${row.id}" id="ov_${row.id}_${r}" value="${r}" class="rating-radio hidden" onchange="onFormChange()">
+                                <label for="ov_${row.id}_${r}" class="block text-center cursor-pointer text-[11px] py-1.5 px-2 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition select-none">
+                                    ${r === 'Developing' ? 'Devel.' : r}
+                                </label>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function bulkRateSection(section, ratingValue) {
+            if (section === 'qawaed') {
+                QAWAED_SKILLS.forEach(s => {
+                    const el = document.getElementById(`qawaed_${s.id}_${ratingValue}`);
+                    if (el) el.checked = true;
+                });
+            } else if (section === 'arabicIslamic') {
+                ARABIC_ISLAMIC_SKILLS.forEach(s => {
+                    const el = document.getElementById(`ai_${s.id}_${ratingValue}`);
+                    if (el) el.checked = true;
+                });
+            }
+            onFormChange();
+            showToast(`Marked all as ${ratingValue}`, 'info');
+        }
+
+        /**
+         * ============================================================================
+         * 7. DATA COLLECTION, POPULATING, RESETTING & BATCH WORKFLOW
+         * ============================================================================
+         */
+        function collectFormData() {
+            const programTracks = Array.from(document.querySelectorAll('input[name="programTrack"]:checked')).map(el => el.value);
+
+            const qawaed = {};
+            QAWAED_SKILLS.forEach(s => {
+                const checked = document.querySelector(`input[name="qawaed_${s.id}"]:checked`);
+                if (checked) qawaed[s.id] = checked.value;
+            });
+
+            const readingEl = document.querySelector('input[name="reading_level"]:checked');
+            const readingLevel = readingEl ? readingEl.value : '';
+
+            const arabicIslamic = {};
+            ARABIC_ISLAMIC_SKILLS.forEach(s => {
+                const checked = document.querySelector(`input[name="ai_${s.id}"]:checked`);
+                if (checked) arabicIslamic[s.id] = checked.value;
+            });
+
+            const overall = {};
+            OVERALL_ASSESSMENT_ROWS.forEach(r => {
+                const checked = document.querySelector(`input[name="ov_${r.id}"]:checked`);
+                if (checked) overall[r.id] = checked.value;
+            });
+
+            return {
+                id: currentEditingId || ('stu_' + Date.now()),
+                updatedAt: new Date().toISOString(),
+                programTracks,
+                student: document.getElementById('field-student').value.trim(),
+                age: document.getElementById('field-age').value.trim(),
+                class: document.getElementById('field-class').value.trim(),
+                teacher: document.getElementById('field-teacher').value.trim(),
+                date: document.getElementById('field-date').value.trim(),
+                term: document.getElementById('field-term').value.trim(),
+                book: document.getElementById('field-book').value.trim(),
+                lesson: document.getElementById('field-lesson').value.trim(),
+                qawaed,
+                readingLevel,
+                arabicIslamic,
+                overall,
+                comment: document.getElementById('field-comment').value.trim()
+            };
+        }
+
+        function populateFormData(data) {
+            currentEditingId = data.id || null;
+            document.getElementById('editing-indicator').textContent = data.student ? `Editing: ${data.student}` : 'New Report';
+
+            document.querySelectorAll('input[name="programTrack"]').forEach(cb => {
+                cb.checked = Array.isArray(data.programTracks) && data.programTracks.includes(cb.value);
+            });
+
+            document.getElementById('field-student').value = data.student || '';
+            document.getElementById('field-age').value = data.age || '';
+            document.getElementById('field-class').value = data.class || '';
+            document.getElementById('field-teacher').value = data.teacher || '';
+            document.getElementById('field-date').value = data.date || '';
+            document.getElementById('field-term').value = data.term || '';
+            document.getElementById('field-book').value = data.book || '';
+            document.getElementById('field-lesson').value = data.lesson || '';
+            document.getElementById('field-comment').value = data.comment || '';
+
+            // Clear all radios first
+            document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
+
+            // Set Qawaed
+            if (data.qawaed) {
+                Object.entries(data.qawaed).forEach(([k, v]) => {
+                    const el = document.getElementById(`qawaed_${k}_${v}`);
+                    if (el) el.checked = true;
+                });
+            }
+
+            // Set Reading Level
+            if (data.readingLevel) {
+                const el = document.querySelector(`input[name="reading_level"][value="${data.readingLevel}"]`);
+                if (el) el.checked = true;
+            }
+
+            // Set Arabic & Islamic
+            if (data.arabicIslamic) {
+                Object.entries(data.arabicIslamic).forEach(([k, v]) => {
+                    const el = document.getElementById(`ai_${k}_${v}`);
+                    if (el) el.checked = true;
+                });
+            }
+
+            // Set Overall
+            if (data.overall) {
+                Object.entries(data.overall).forEach(([k, v]) => {
+                    const el = document.getElementById(`ov_${k}_${v}`);
+                    if (el) el.checked = true;
+                });
+            }
+
+            onFormChange();
+        }
+
+        // Batch Workflow: Save current student & optionally clear only student-specific fields
+        async function saveCurrentStudent(andStartNext = false) {
+            const data = collectFormData();
+            if (!data.student) {
+                showToast('Please enter the Student Name before saving.', 'error');
+                document.getElementById('field-student').focus();
+                return;
+            }
+
+            await putStudentInDB(data);
+            await refreshSavedCount();
+            showToast(`Saved assessment for ${data.student}`, 'success');
+
+            if (andStartNext) {
+                resetStudentOnly();
+                showToast('Ready for next student (Class, Teacher, Date & Term kept)', 'info');
+            } else {
+                currentEditingId = data.id;
+                document.getElementById('editing-indicator').textContent = `Saved: ${data.student}`;
+            }
+        }
+
+        // Keeps Class, Teacher, Date, Term, Book, and Program Track intact!
+        function resetStudentOnly() {
+            currentEditingId = null;
+            document.getElementById('editing-indicator').textContent = 'New Report (Batch Mode)';
+            document.getElementById('field-student').value = '';
+            document.getElementById('field-age').value = '';
+            document.getElementById('field-lesson').value = '';
+            document.getElementById('field-comment').value = '';
+            document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
+            document.getElementById('field-student').focus();
+            onFormChange();
+        }
+
+        function resetEntireForm() {
+            showConfirmModal(
+                'Reset Entire Form?',
+                'This will clear all fields including Teacher, Class, Date, and all assessment ratings.',
+                () => {
+                    currentEditingId = null;
+                    document.getElementById('editing-indicator').textContent = 'New Report';
+                    document.querySelectorAll('input[type="text"], textarea').forEach(el => el.value = '');
+                    document.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach(el => el.checked = false);
+                    onFormChange();
+                    showToast('Form cleared completely', 'info');
+                }
+            );
+        }
+
+        function fillSampleData() {
+            populateFormData({
+                id: null,
+                programTracks: ['Ahsan Qawaed'],
+                student: 'Aamer',
+                age: '8',
+                class: 'Qur’an Reader - Class B',
+                teacher: 'Ustadh Yusuf',
+                date: '14/12/2026',
+                term: 'Term 1 (2026)',
+                book: 'Ahsan Qawaed',
+                lesson: 'Lesson 14 / Page 28',
+                qawaed: {
+                    arabic_letters: 'Excellent',
+                    harakat: 'Excellent',
+                    joining_letters: 'Excellent',
+                    sukoon: 'Good',
+                    tanween: 'Good',
+                    shaddah: 'Developing',
+                    madd: 'Good',
+                    combined_reading: 'Good',
+                    fluency: 'Good'
+                },
+                readingLevel: '3',
+                arabicIslamic: {
+                    ar_letters: 'Excellent',
+                    ar_reading: 'Good',
+                    ar_vocab: 'Good',
+                    ar_speaking: 'Developing',
+                    ar_writing: 'Good',
+                    is_beliefs: 'Excellent',
+                    is_pillars: 'Excellent',
+                    is_wudu: 'Good',
+                    is_seerah: 'Good',
+                    is_duas: 'Excellent'
+                },
+                overall: {
+                    overall_arabic: 'Good',
+                    overall_islamic: 'Excellent'
+                },
+                comment: 'Aamer has shown wonderful dedication this term. He reads joined letters and Harakat confidently. Practicing Shaddah rules at home will help him advance even faster.'
+            });
+            showToast('Sample data loaded for Aamer', 'success');
+        }
+
+        /**
+         * ============================================================================
+         * 8. DOWNLOAD PDF, BATCH ZIP EXPORT & DIRECT A4 PRINTING
+         * ============================================================================
+         */
+        async function downloadCompletedPDF(customData = null) {
+            try {
+                const data = customData || collectFormData();
+                const pdfBytes = await buildOverlayPDF(data);
+                const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+
+                const safeName = (data.student || 'Student').replace(/[^a-z0-9_\-\s]/gi, '').trim().replace(/\s+/g, '_');
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `AHSAN_QAWAED_ASSESSMENT_${safeName}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+                showToast(`Downloaded PDF for ${data.student || 'Student'}`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Error generating PDF file.', 'error');
+            }
+        }
+
+        async function downloadAllAsZip() {
+            const students = await getAllStudentsFromDB();
+            if (!students.length) {
+                showToast('No saved student assessments to export.', 'error');
+                return;
+            }
+            showToast(`Generating ${students.length} separate PDF reports...`, 'info');
+            const zip = new JSZip();
+
+            for (let i = 0; i < students.length; i++) {
+                const stu = students[i];
+                const pdfBytes = await buildOverlayPDF(stu);
+                const safeName = (stu.student || `Student_${i + 1}`).replace(/[^a-z0-9_\-\s]/gi, '').trim().replace(/\s+/g, '_');
+                zip.file(`AHSAN_QAWAED_ASSESSMENT_${safeName}.pdf`, pdfBytes);
+            }
+
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            const url = URL.createObjectURL(zipBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Firdaws_Student_Assessments_${new Date().toISOString().slice(0, 10)}.zip`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            showToast(`Exported ${students.length} separate PDFs in ZIP!`, 'success');
+        }
+
+        async function printCompletedPDF() {
+            try {
+                showToast('Preparing A4 print layout...', 'info');
+                const data = collectFormData();
+                const filledPdfBytes = await buildOverlayPDF(data);
+
+                const loadingTask = pdfjsLib.getDocument({ data: filledPdfBytes });
+                const pdf = await loadingTask.promise;
+
+                const printArea = document.getElementById('print-area');
+                printArea.innerHTML = '';
+
+                for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                    const page = await pdf.getPage(pageNum);
+                    const viewport = page.getViewport({ scale: 2.5 }); // Print quality DPI
+                    const canvas = document.createElement('canvas');
+                    canvas.className = 'print-page';
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                    printArea.appendChild(canvas);
+                }
+
+                setTimeout(() => {
+                    window.print();
+                }, 250);
+            } catch (err) {
+                console.error(err);
+                showToast('Error preparing print document.', 'error');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 9. SAVED STUDENTS DRAWER MANAGEMENT (EDIT, DUPLICATE, DELETE, SEARCH)
+         * ============================================================================
+         */
+        function toggleSavedDrawer() {
+            const drawer = document.getElementById('saved-drawer');
+            const backdrop = document.getElementById('saved-drawer-backdrop');
+            const isClosed = drawer.classList.contains('translate-x-full');
+
+            if (isClosed) {
+                renderSavedStudentsList();
+                backdrop.classList.remove('hidden');
+                drawer.classList.remove('translate-x-full');
+            } else {
+                backdrop.classList.add('hidden');
+                drawer.classList.add('translate-x-full');
+            }
+        }
+
+        async function refreshSavedCount() {
+            const list = await getAllStudentsFromDB();
+            document.getElementById('saved-count-badge').textContent = list.length;
+        }
+
+        async function renderSavedStudentsList() {
+            const container = document.getElementById('saved-students-list');
+            const query = document.getElementById('search-students-input').value.toLowerCase().trim();
+            let students = await getAllStudentsFromDB();
+
+            // Sort newest first
+            students.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+            if (query) {
+                students = students.filter(s =>
+                    (s.student && s.student.toLowerCase().includes(query)) ||
+                    (s.class && s.class.toLowerCase().includes(query))
+                );
+            }
+
+            if (!students.length) {
+                container.innerHTML = `
+                    <div class="text-center py-10 px-4 text-slate-400">
+                        <i class="fa-regular fa-folder-open text-3xl mb-2"></i>
+                        <p class="text-xs font-medium">No saved student reports found.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = students.map(s => `
+                <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs hover:border-amber-400 transition">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-900">${escapeHtml(s.student || 'Unnamed Student')}</h4>
+                            <p class="text-[11px] text-slate-500">
+                                Class: ${escapeHtml(s.class || '-')} • Age: ${escapeHtml(s.age || '-')} • Date: ${escapeHtml(s.date || '-')}
+                            </p>
+                        </div>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                            ${s.readingLevel ? 'Level ' + s.readingLevel : 'In Progress'}
+                        </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                        <button onclick="loadSavedStudent('${s.id}')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold transition">
+                            <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
+                        </button>
+                        <button onclick="downloadSavedStudentPDF('${s.id}')" class="px-2.5 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold transition">
+                            <i class="fa-solid fa-file-pdf mr-1"></i>PDF
+                        </button>
+                        <button onclick="duplicateSavedStudent('${s.id}')" class="px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-medium transition">
+                            <i class="fa-solid fa-copy mr-1"></i>Duplicate
+                        </button>
+                        <button onclick="confirmDeleteStudent('${s.id}', '${escapeHtml(s.student)}')" class="ml-auto px-2 py-1 rounded-md hover:bg-rose-50 text-rose-600 text-[11px] transition" title="Delete">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function loadSavedStudent(id) {
+            const students = await getAllStudentsFromDB();
+            const found = students.find(s => s.id === id);
+            if (found) {
+                populateFormData(found);
+                toggleSavedDrawer();
+                showToast(`Loaded ${found.student}`, 'info');
+            }
+        }
+
+        async function downloadSavedStudentPDF(id) {
+            const students = await getAllStudentsFromDB();
+            const found = students.find(s => s.id === id);
+            if (found) {
+                await downloadCompletedPDF(found);
+            }
+        }
+
+        async function duplicateSavedStudent(id) {
+            const students = await getAllStudentsFromDB();
+            const found = students.find(s => s.id === id);
+            if (found) {
+                const copy = JSON.parse(JSON.stringify(found));
+                copy.id = 'stu_' + Date.now();
+                copy.student = `${found.student} (Copy)`;
+                copy.updatedAt = new Date().toISOString();
+                await putStudentInDB(copy);
+                await refreshSavedCount();
+                await renderSavedStudentsList();
+                showToast(`Duplicated ${found.student}`, 'success');
+            }
+        }
+
+        function confirmDeleteStudent(id, name) {
+            showConfirmModal(
+                'Delete Student Report?',
+                `Are you sure you want to permanently delete the assessment report for "${name}"?`,
+                async () => {
+                    await deleteStudentFromDB(id);
+                    if (currentEditingId === id) {
+                        currentEditingId = null;
+                        document.getElementById('editing-indicator').textContent = 'New Report';
+                    }
+                    await refreshSavedCount();
+                    await renderSavedStudentsList();
+                    showToast(`Deleted ${name}`, 'info');
+                }
+            );
+        }
+
+        /**
+         * ============================================================================
+         * 10. PDF TEMPLATE LOADER & CALIBRATION HELPERS
+         * ============================================================================
+         */
+        document.getElementById('pdf-template-input').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                const buffer = await file.arrayBuffer();
+                originalPdfBytes = buffer;
+                await saveAssetToDB('original_pdf_template', buffer);
+                updateTemplateBadge(true, file.name);
+                renderLivePreview();
+                showToast('Original PDF template loaded & saved locally!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to read PDF file.', 'error');
+            }
+        });
+
+        function updateTemplateBadge(isLoaded, filename = 'AHSAN QAWAED ASSESSMENT AAMER.pdf') {
+            const badge = document.getElementById('template-status-badge');
+            const text = document.getElementById('template-status-text');
+            if (isLoaded) {
+                badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
+                badge.querySelector('i').className = 'fa-solid fa-circle-check text-emerald-600';
+                text.textContent = `Original PDF Active`;
+                text.title = filename;
+            }
+        }
+
+        function toggleCalibrationModal() {
+            document.getElementById('calibration-modal').classList.toggle('hidden');
+        }
+
+        function updateCalibration() {
+            offsetX = parseFloat(document.getElementById('cal-offset-x').value) || 0;
+            offsetY = parseFloat(document.getElementById('cal-offset-y').value) || 0;
+            onFormChange();
+        }
+
+        function resetCalibration() {
+            offsetX = 0;
+            offsetY = 0;
+            document.getElementById('cal-offset-x').value = 0;
+            document.getElementById('cal-offset-y').value = 0;
+            onFormChange();
+        }
+
+        /**
+         * ============================================================================
+         * 11. UI UTILITIES (TOASTS & MODALS)
+         * ============================================================================
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-800 text-white border-emerald-700',
+                error: 'bg-rose-800 text-white border-rose-700',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-300',
+                error: 'fa-circle-exclamation text-rose-300',
+                info: 'fa-circle-info text-amber-300'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium transform transition-all duration-300 ${colors[type]}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-message').textContent = message;
+            modal.classList.remove('hidden');
+
+            const okBtn = document.getElementById('confirm-modal-ok');
+            const cancelBtn = document.getElementById('confirm-modal-cancel');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = cleanup;
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        /**
+         * ============================================================================
+         * 12. INITIALIZATION ON WINDOW LOAD
+         * ============================================================================
+         */
+        window.onload = async function () {
+            buildAssessmentUI();
+
+            try {
+                await initDB();
+                await refreshSavedCount();
+
+                // Check if user previously loaded the original PDF template into IndexedDB
+                const cachedPdf = await loadAssetFromDB('original_pdf_template');
+                if (cachedPdf) {
+                    originalPdfBytes = cachedPdf;
+                    updateTemplateBadge(true);
+                } else {
+                    // Attempt automatic relative fetch if hosted alongside the PDF file
+                    try {
+                        const resp = await fetch('AHSAN QAWAED ASSESSMENT AAMER.pdf');
+                        if (resp.ok) {
+                            originalPdfBytes = await resp.arrayBuffer();
+                            await saveAssetToDB('original_pdf_template', originalPdfBytes);
+                            updateTemplateBadge(true);
+                        }
+                    } catch (_) {
+                        // Relative fetch not available (e.g. file:// protocol); user can click Select File
+                    }
+                }
+            } catch (e) {
+                console.warn('IndexedDB initialization warning:', e);
+            }
+
+            // Set today's date by default for convenience
+            const today = new Date();
+            const formattedDate = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}`;
+            document.getElementById('field-date').value = formattedDate;
+
+            // Ensure default accounts exist in IndexedDB
+            await getAllAccounts();
+
+            // Check if user is already logged in during current session
+            const savedUserStr = sessionStorage.getItem('firdaws_logged_user');
+            if (savedUserStr) {
+                try {
+                    enterMainApplication(JSON.parse(savedUserStr));
+                } catch (_) {}
+            }
+
+            await renderLivePreview();
+        };
+    </script>
+</body>
+</html>
