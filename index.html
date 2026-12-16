@@ -15,224 +15,215 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-        const CLOUD_COLLECTION_REPORTS = 'firdaws_saved_reports';
-        const CLOUD_COLLECTION_USERS = 'firdaws_users_accounts';
-
-        let cloudDb = null;
-        let cloudAuth = null;
+        const SUPABASE_URL = "https://nmddxtmnxfemfopyjyue.supabase.co";
+        const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_eprIbBZ6pnfy0ek_dwS1ZA_gj6bZJ41";
+        const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        });
         let cloudUser = null;
-        let cloudAppId = 'firdaws-madrasah-portal';
-        let reportsUnsubscribe = null;
-        let usersUnsubscribe = null;
+        let cloudProfile = null;
+        let reportsChannel = null;
 
-        function getCloudCollectionRef(colName) {
-            if (!cloudDb) return null;
-            return collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', colName);
+        function friendlyProfile(row) {
+            return { id: row.id, name: row.display_name, code: row.login_code, role: row.role };
         }
 
-        function getCloudDocRef(colName, id) {
-            if (!cloudDb || !id) return null;
-            return doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', colName, String(id));
+        async function loadProfiles() {
+            if (!cloudProfile) return [];
+            if (cloudProfile.role !== 'admin') {
+                const ownProfile = [friendlyProfile(cloudProfile)];
+                if (typeof window.syncLocalUsers === 'function') window.syncLocalUsers(ownProfile);
+                else window.usersList = ownProfile;
+                return ownProfile;
+            }
+            const { data, error } = await supabase.from('user_profiles')
+                .select('id,display_name,login_code,role').order('display_name');
+            if (error) throw error;
+            const profiles = (data || []).map(friendlyProfile);
+            if (typeof window.syncLocalUsers === 'function') window.syncLocalUsers(profiles);
+            else window.usersList = profiles;
+            return profiles;
+        }
+
+        async function refreshReports(migrateLocal = false) {
+            if (!cloudUser || !cloudProfile) return [];
+            const { data: remoteRows, error } = await supabase.from('student_reports')
+                .select('id,report_data,updated_at,created_by').order('updated_at', { ascending: false });
+            if (error) throw error;
+            let rows = remoteRows || [];
+
+            // Only the administrator performs the one-way first migration of legacy local reports.
+            // Existing remote records are never overwritten during this migration.
+            if (migrateLocal && cloudProfile.role === 'admin' && typeof window.dbGetAll === 'function') {
+                const remoteById = new Map(rows.map(row => [String(row.id), row]));
+                const localRows = await window.dbGetAll('reports');
+                for (const local of localRows || []) {
+                    if (!local || !local.id) continue;
+                    const id = String(local.id);
+                    const remote = remoteById.get(id);
+                    if (!remote) {
+                        const payload = { ...local, created_by: cloudUser.id };
+                        const { error: uploadError } = await supabase.from('student_reports').insert({
+                            id, report_data: payload, created_by: cloudUser.id,
+                            updated_at: payload.updatedAt || new Date().toISOString()
+                        });
+                        if (uploadError) console.warn('Legacy report migration skipped:', uploadError.message);
+                        continue;
+                    }
+                    // If this device has a newer legacy copy, preserve it during the first admin migration.
+                    const localTime = Date.parse(local.updatedAt || 0) || 0;
+                    const remoteTime = Date.parse((remote.report_data && remote.report_data.updatedAt) || remote.updated_at || 0) || 0;
+                    if (localTime > remoteTime) {
+                        const owner = remote.created_by || cloudUser.id;
+                        const payload = { ...local, created_by: owner };
+                        const { error: updateError } = await supabase.from('student_reports').update({
+                            report_data: payload, updated_at: payload.updatedAt
+                        }).eq('id', id);
+                        if (updateError) console.warn('Legacy report update skipped:', updateError.message);
+                    }
+                }
+                const refreshed = await supabase.from('student_reports')
+                    .select('id,report_data,updated_at,created_by').order('updated_at', { ascending: false });
+                if (refreshed.error) throw refreshed.error;
+                rows = refreshed.data || [];
+            }
+
+            const remoteReports = rows.map(row => ({
+                ...(row.report_data || {}), id: String(row.id), created_by: row.created_by,
+                updatedAt: (row.report_data && row.report_data.updatedAt) || row.updated_at
+            }));
+            const byId = new Map();
+            // Keep local-only items so that no device-local data is silently discarded.
+            if (typeof window.dbGetAll === 'function') {
+                const localRows = await window.dbGetAll('reports');
+                for (const local of localRows || []) if (local && local.id) byId.set(String(local.id), local);
+            }
+            for (const remote of remoteReports) byId.set(String(remote.id), remote);
+            const merged = Array.from(byId.values()).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+            if (typeof window.syncLocalSavedReports === 'function') window.syncLocalSavedReports(merged);
+            if (typeof window.dbPut === 'function') {
+                for (const report of merged) await window.dbPut('reports', report);
+            }
+            if (typeof window.updateSavedBadge === 'function') window.updateSavedBadge();
+            const modal = document.getElementById('savedReportsModal');
+            if (modal && !modal.classList.contains('hidden') && typeof window.renderSavedReportsList === 'function') {
+                window.renderSavedReportsList();
+            }
+            return merged;
+        }
+
+        async function activateSession(session, migrateLocal = false) {
+            const { data: userData, error: userError } = await supabase.auth.getUser();
+            if (userError || !userData.user) throw userError || new Error('Session is not valid.');
+            cloudUser = userData.user;
+            const { data: profile, error: profileError } = await supabase.from('user_profiles')
+                .select('id,display_name,login_code,role').eq('id', cloudUser.id).single();
+            if (profileError || !profile) throw profileError || new Error('Staff profile not found.');
+            cloudProfile = profile;
+            await loadProfiles();
+            await refreshReports(migrateLocal);
+            startReportsRealtime();
+            return friendlyProfile(profile);
+        }
+
+        function startReportsRealtime() {
+            if (reportsChannel) supabase.removeChannel(reportsChannel);
+            reportsChannel = supabase.channel('firdaws-student-reports')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'student_reports' }, async payload => {
+                    try {
+                        if (payload.eventType === 'DELETE' && payload.old && payload.old.id && typeof window.dbDelete === 'function') {
+                            await window.dbDelete('reports', String(payload.old.id));
+                        }
+                        await refreshReports(false);
+                    } catch (error) { console.warn('Report refresh failed:', error); }
+                }).subscribe();
+        }
+
+        async function signIn(code, password) {
+            const { data, error } = await supabase.functions.invoke('resolve-login-code', {
+                body: { code: String(code || '').trim(), password: String(password || '') }
+            });
+            if (error || !data || !data.session) throw new Error((data && data.error) || (error && error.message) || 'Invalid login code or password.');
+            const { error: sessionError } = await supabase.auth.setSession({
+                access_token: data.session.access_token, refresh_token: data.session.refresh_token
+            });
+            if (sessionError) throw sessionError;
+            return await activateSession(data.session, true);
+        }
+
+        async function restoreSession() {
+            const { data, error } = await supabase.auth.getSession();
+            if (error || !data.session) return null;
+            try { return await activateSession(data.session, true); }
+            catch (err) { console.warn('Saved session could not be restored:', err); await supabase.auth.signOut(); return null; }
+        }
+
+        async function signOut() {
+            if (reportsChannel) { await supabase.removeChannel(reportsChannel); reportsChannel = null; }
+            cloudUser = null; cloudProfile = null;
+            await supabase.auth.signOut();
         }
 
         async function syncReportToCloud(report) {
-            if (!cloudUser || !cloudDb || !report || !report.id) return;
-            try {
-                const payload = JSON.parse(JSON.stringify(report));
-                await setDoc(getCloudDocRef(CLOUD_COLLECTION_REPORTS, report.id), payload, { merge: true });
-            } catch (err) {
-                console.warn('Cloud report save error:', err);
-            }
+            if (!cloudUser || !cloudProfile || !report || !report.id) throw new Error('Please sign in before saving reports.');
+            const prior = (window.savedReports || []).find(item => String(item.id) === String(report.id));
+            const owner = report.created_by || (prior && prior.created_by) || cloudUser.id;
+            const payload = { ...report, created_by: owner };
+            const { error } = await supabase.from('student_reports').upsert({
+                id: String(payload.id), report_data: payload, created_by: owner,
+                updated_at: payload.updatedAt || new Date().toISOString()
+            }, { onConflict: 'id' });
+            if (error) throw error;
+            return true;
         }
 
         async function deleteReportFromCloud(id) {
-            if (!cloudUser || !cloudDb || !id) return;
-            try {
-                await deleteDoc(getCloudDocRef(CLOUD_COLLECTION_REPORTS, id));
-            } catch (err) {
-                console.warn('Cloud report delete error:', err);
-            }
+            if (!cloudUser) throw new Error('Please sign in first.');
+            const { error } = await supabase.from('student_reports').delete().eq('id', String(id));
+            if (error) throw error;
+            return true;
         }
 
-        async function syncUserToCloud(userObj) {
-            if (!cloudUser || !cloudDb || !userObj || !userObj.id) return;
-            try {
-                const payload = JSON.parse(JSON.stringify(userObj));
-                await setDoc(getCloudDocRef(CLOUD_COLLECTION_USERS, userObj.id), payload, { merge: true });
-            } catch (err) {
-                console.warn('Cloud user save error:', err);
-            }
+        async function createTeacher(name, code, password) {
+            const { data, error } = await supabase.functions.invoke('manage-teacher-account', {
+                body: { action: 'create', name, code, password }
+            });
+            if (error || !data || !data.profile) throw new Error((data && data.error) || (error && error.message) || 'Could not create teacher account.');
+            await loadProfiles();
+            return friendlyProfile(data.profile);
         }
 
-        async function deleteUserFromCloud(id) {
-            if (!cloudUser || !cloudDb || !id) return;
-            try {
-                await deleteDoc(getCloudDocRef(CLOUD_COLLECTION_USERS, id));
-            } catch (err) {
-                console.warn('Cloud user delete error:', err);
-            }
+        async function updateTeacherPassword(userId, password) {
+            const { data, error } = await supabase.functions.invoke('manage-teacher-account', {
+                body: { action: 'update_password', userId, password }
+            });
+            if (error || !data || !data.success) throw new Error((data && data.error) || (error && error.message) || 'Could not update password.');
+            return true;
         }
 
-        function startCloudListeners() {
-            if (!cloudUser || !cloudDb) return;
-
-            if (reportsUnsubscribe) {
-                reportsUnsubscribe();
-                reportsUnsubscribe = null;
-            }
-            if (usersUnsubscribe) {
-                usersUnsubscribe();
-                usersUnsubscribe = null;
-            }
-
-            const repRef = getCloudCollectionRef(CLOUD_COLLECTION_REPORTS);
-            if (repRef) {
-                reportsUnsubscribe = onSnapshot(repRef, async (snapshot) => {
-                    const remoteReports = [];
-                    snapshot.forEach((docSnap) => {
-                        const data = docSnap.data();
-                        if (data) {
-                            remoteReports.push({ ...data, id: data.id || docSnap.id });
-                        }
-                    });
-                    remoteReports.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-
-                    if (remoteReports.length > 0) {
-                        window.savedReports = remoteReports;
-                        if (typeof window.syncLocalSavedReports === 'function') {
-                            window.syncLocalSavedReports(remoteReports);
-                        }
-                        if (typeof window.dbInstance !== 'undefined' && window.dbInstance) {
-                            for (const r of remoteReports) {
-                                await window.dbPut('reports', r);
-                            }
-                        }
-                    } else if (Array.isArray(window.savedReports) && window.savedReports.length > 0) {
-                        for (const localRep of window.savedReports) {
-                            await syncReportToCloud(localRep);
-                        }
-                    }
-
-                    if (typeof window.updateSavedBadge === 'function') {
-                        window.updateSavedBadge();
-                    }
-                    const modal = document.getElementById('savedReportsModal');
-                    if (modal && !modal.classList.contains('hidden') && typeof window.renderSavedReportsList === 'function') {
-                        window.renderSavedReportsList();
-                    }
-                }, (err) => {
-                    console.warn('Reports cloud listener error:', err);
-                });
-            }
-
-            const usrRef = getCloudCollectionRef(CLOUD_COLLECTION_USERS);
-            if (usrRef) {
-                usersUnsubscribe = onSnapshot(usrRef, async (snapshot) => {
-                    const remoteUsers = [];
-                    snapshot.forEach((docSnap) => {
-                        const data = docSnap.data();
-                        if (data) {
-                            remoteUsers.push({ ...data, id: data.id || docSnap.id });
-                        }
-                    });
-
-                    if (remoteUsers.length > 0) {
-                        const hasAdmin = remoteUsers.some((u) => String(u.code || '').trim().toLowerCase() === 'firdaws');
-                        window.usersList = hasAdmin ? remoteUsers : [{ ...window.DEFAULT_USERS[0] }, ...remoteUsers];
-                        if (typeof window.dbInstance !== 'undefined' && window.dbInstance) {
-                            for (const u of window.usersList) {
-                                await window.dbPut('users', u);
-                            }
-                        }
-                    } else if (Array.isArray(window.usersList) && window.usersList.length > 0) {
-                        for (const u of window.usersList) {
-                            await syncUserToCloud(u);
-                        }
-                    }
-
-                    const usersModal = document.getElementById('usersModal');
-                    if (usersModal && !usersModal.classList.contains('hidden') && typeof window.renderUsersList === 'function') {
-                        window.renderUsersList();
-                    }
-                }, (err) => {
-                    console.warn('Users cloud listener error:', err);
-                });
-            }
+        async function deleteTeacher(userId) {
+            const { data, error } = await supabase.functions.invoke('manage-teacher-account', {
+                body: { action: 'delete', userId }
+            });
+            if (error || !data || !data.success) throw new Error((data && data.error) || (error && error.message) || 'Could not delete teacher.');
+            await loadProfiles();
+            return true;
         }
 
-        async function initCloudSync() {
-            try {
-                if (typeof __app_id !== 'undefined' && __app_id) {
-                    cloudAppId = String(__app_id);
-                }
-                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-                    return;
-                }
-                const firebaseConfig = typeof __firebase_config === 'string'
-                    ? JSON.parse(__firebase_config)
-                    : __firebase_config;
-                if (!firebaseConfig || !firebaseConfig.apiKey) {
-                    return;
-                }
-
-                const app = initializeApp(firebaseConfig);
-                cloudAuth = getAuth(app);
-                cloudDb = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(cloudAuth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(cloudAuth);
-                }
-
-                cloudUser = cloudAuth.currentUser;
-                if (!cloudUser) return;
-
-                const existingDocs = await getDocs(getCloudCollectionRef(CLOUD_COLLECTION_REPORTS));
-                if (existingDocs.size > 0) {
-                    const loaded = [];
-                    existingDocs.forEach((d) => {
-                        const item = d.data();
-                        if (item) loaded.push({ ...item, id: item.id || d.id });
-                    });
-                    loaded.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-                    window.savedReports = loaded;
-                    if (typeof window.syncLocalSavedReports === 'function') {
-                        window.syncLocalSavedReports(loaded);
-                    }
-                    if (window.dbInstance) {
-                        for (const r of loaded) {
-                            await window.dbPut('reports', r);
-                        }
-                    }
-                    if (typeof window.updateSavedBadge === 'function') {
-                        window.updateSavedBadge();
-                    }
-                }
-
-                startCloudListeners();
-            } catch (err) {
-                console.warn('Cloud sync unavailable in this environment:', err);
-            }
+        async function updateOwnAdminPassword(password) {
+            const { data, error } = await supabase.functions.invoke('manage-teacher-account', {
+                body: { action: 'update_own_password', password }
+            });
+            if (error || !data || !data.success) throw new Error((data && data.error) || (error && error.message) || 'Could not update administrator password.');
+            return true;
         }
 
         window.FirdawsCloud = {
-            syncReportToCloud,
-            deleteReportFromCloud,
-            syncUserToCloud,
-            deleteUserFromCloud,
-            initCloudSync
+            signIn, signOut, restoreSession, refreshReports, syncReportToCloud,
+            deleteReportFromCloud, createTeacher, updateTeacherPassword, deleteTeacher, updateOwnAdminPassword
         };
-
-        window.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => {
-                initCloudSync();
-            }, 150);
-        });
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -825,15 +816,13 @@
 
             <div class="p-5 overflow-y-auto space-y-5 flex-1">
                 <form id="addUserForm" onsubmit="handleCreateUser(event)" class="p-4 rounded-2xl bg-amber-50/70 dark:bg-gray-800 border border-amber-200 dark:border-gray-700 space-y-3">
-                    <h4 class="text-sm font-extrabold text-[#8E0D57] dark:text-amber-400">Add New Teacher / Admin Account</h4>
+                    <h4 class="text-sm font-extrabold text-[#8E0D57] dark:text-amber-400">Add New Teacher Account</h4>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <input type="text" id="newUserName" required placeholder="Full Name" class="form-input px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold">
                         <input type="text" id="newUserCode" required placeholder="Login Code (e.g. T01)" class="form-input px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold">
-                        <input type="text" id="newUserPassword" required placeholder="Password" class="form-input px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold">
-                        <select id="newUserRole" class="form-input px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold">
-                            <option value="teacher">Teacher</option>
-                            <option value="admin">Admin</option>
-                        </select>
+                        <input type="password" id="newUserPassword" required minlength="8" autocomplete="new-password" placeholder="Password (min. 8 characters)" class="form-input px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold">
+                        <input type="hidden" id="newUserRole" value="teacher">
+                        <div class="px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-500">Role: Teacher</div>
                     </div>
                     <div class="flex justify-end">
                         <button type="submit" class="px-4 py-2 rounded-xl brand-btn-primary text-xs font-extrabold">
@@ -1014,9 +1003,8 @@
             { key: 'overall_islamic', subject: 'Islamic Studies', book: 'Safar - Learn About Islam, ', desc: 'Overall understanding and progress in Islamic Studies' }
         ];
 
-        const DEFAULT_USERS = [
-            { id: 'u-admin', name: 'Madrasah Admin', code: 'Firdaws', password: 'firdaws0923', role: 'admin' }
-        ];
+        // User credentials are handled only by Supabase Auth; no passwords are stored in this page.
+        const DEFAULT_USERS = [];
 
         let currentMode = 'ahsan';
         let savedReportsFilter = 'all';
@@ -1127,23 +1115,9 @@
             try {
                 await openDatabase();
                 window.dbInstance = dbInstance;
-                const storedUsers = await dbGetAll('users');
-                if (storedUsers.length > 0) {
-                    usersList = storedUsers;
-                } else {
-                    usersList = [...DEFAULT_USERS];
-                    for (const u of usersList) {
-                        await dbPut('users', u);
-                    }
-                }
-
-                const existingAdminIndex = usersList.findIndex(
-                    (u) => String(u.code || '').trim().toLowerCase() === 'firdaws'
-                );
-                if (existingAdminIndex === -1) {
-                    usersList.unshift({ ...DEFAULT_USERS[0] });
-                    await dbPut('users', usersList[0]);
-                }
+                // Do not use legacy local user/password records for authentication.
+                // They remain untouched in IndexedDB for backup compatibility; Supabase Auth is authoritative.
+                usersList = [];
 
                 const rawStoredReports = await dbGetAll('reports');
                 savedReports = rawStoredReports.map((r) => ({ ...r, mode: normalizeReportMode(r) }));
@@ -1153,6 +1127,9 @@
                 window.usersList = usersList;
                 window.DEFAULT_USERS = DEFAULT_USERS;
                 window.dbPut = dbPut;
+                window.dbGetAll = dbGetAll;
+                window.dbDelete = dbDelete;
+                window.syncLocalUsers = (nextUsers) => { usersList = Array.isArray(nextUsers) ? nextUsers : []; window.usersList = usersList; };
                 window.updateSavedBadge = updateSavedBadge;
                 window.renderSavedReportsList = renderSavedReportsList;
                 window.renderUsersList = renderUsersList;
@@ -1218,48 +1195,35 @@
             }
         }
 
-        function handleLogin(event) {
+        async function handleLogin(event) {
             if (event) event.preventDefault();
             const codeInput = (document.getElementById('loginUsername').value || '').trim();
-            const passInput = (document.getElementById('loginPassword').value || '').trim();
+            const passInput = document.getElementById('loginPassword').value || '';
             const errorBox = document.getElementById('loginErrorBox');
-
-            const normalizedCode = codeInput.toLowerCase();
-            let matched = usersList.find(
-                (u) =>
-                    String(u.code || '').trim().toLowerCase() === normalizedCode &&
-                    String(u.password || '').trim() === passInput
-            );
-
-            if (!matched && normalizedCode === 'firdaws' && passInput === 'firdaws0923') {
-                matched = { ...DEFAULT_USERS[0] };
-                const idx = usersList.findIndex(
-                    (u) => String(u.code || '').trim().toLowerCase() === 'firdaws'
-                );
-                if (idx >= 0) {
-                    usersList[idx] = matched;
-                } else {
-                    usersList.unshift(matched);
-                }
-                if (dbInstance) {
-                    dbPut('users', matched);
-                }
-            }
-
-            if (!matched) {
-                errorBox.textContent = isRtl
-                    ? 'رمز الدخول أو كلمة المرور غير صحيحة. تأكد من البيانات أو راجع الإدارة.'
-                    : 'Invalid login code or password. Please check your credentials.';
-                errorBox.classList.remove('hidden');
-                return;
-            }
-
+            const submitButton = document.querySelector('#loginForm button[type="submit"]');
+            if (!codeInput || !passInput) return;
+            if (submitButton) submitButton.disabled = true;
             errorBox.classList.add('hidden');
-            applySessionUser(matched, true);
+            try {
+                if (!window.FirdawsCloud) throw new Error('Cloud login is not ready. Please refresh the page.');
+                const matched = await window.FirdawsCloud.signIn(codeInput, passInput);
+                applySessionUser(matched, true);
+            } catch (err) {
+                console.error('Firdaws login failed:', err);
+                errorBox.textContent = isRtl
+                    ? 'رمز الدخول أو كلمة المرور غير صحيحة، أو تعذر الاتصال بالخادم.'
+                    : 'Invalid login code or password, or the server could not be reached.';
+                errorBox.classList.remove('hidden');
+            } finally {
+                if (submitButton) submitButton.disabled = false;
+            }
         }
 
-        function handleLogout() {
+        async function handleLogout() {
+            try { if (window.FirdawsCloud) await window.FirdawsCloud.signOut(); }
+            catch (err) { console.warn('Sign out warning:', err); }
             currentUser = null;
+            usersList = [];
             document.getElementById('loginUsername').value = '';
             document.getElementById('loginPassword').value = '';
             document.getElementById('loginErrorBox').classList.add('hidden');
@@ -1278,109 +1242,86 @@
 
         async function handleCreateUser(event) {
             event.preventDefault();
+            if (!currentUser || currentUser.role !== 'admin') return;
             const name = document.getElementById('newUserName').value.trim();
             const code = document.getElementById('newUserCode').value.trim();
-            const password = document.getElementById('newUserPassword').value.trim();
-            const role = document.getElementById('newUserRole').value;
-
+            const password = document.getElementById('newUserPassword').value;
             if (!name || !code || !password) return;
-
-            const duplicate = usersList.find((u) => u.code.toLowerCase() === code.toLowerCase());
-            if (duplicate) {
-                showToast('Login code already exists. Choose a unique code.', 'error');
-                return;
+            if (password.length < 8) { showToast('Password must contain at least 8 characters.', 'error'); return; }
+            try {
+                await window.FirdawsCloud.createTeacher(name, code, password);
+                window.usersList = usersList;
+                document.getElementById('addUserForm').reset();
+                renderUsersList();
+                showToast(`Teacher account created for ${name} (${code}).`, 'success');
+            } catch (err) {
+                showToast(err.message || 'Could not create teacher account.', 'error');
             }
-
-            const newUser = {
-                id: 'u-' + Date.now(),
-                name,
-                code,
-                password,
-                role
-            };
-
-            usersList.push(newUser);
-            window.usersList = usersList;
-            await dbPut('users', newUser);
-            if (window.FirdawsCloud) await window.FirdawsCloud.syncUserToCloud(newUser);
-            document.getElementById('addUserForm').reset();
-            renderUsersList();
-            showToast(`Account created for ${name} (${code})`, 'success');
         }
 
         async function updateUserPassword(userId) {
+            if (!currentUser || currentUser.role !== 'admin') return;
             const input = document.getElementById(`pass-input-${userId}`);
             if (!input) return;
-            const newPass = input.value.trim();
-            if (!newPass) {
-                showToast('Password cannot be empty.', 'error');
-                return;
-            }
-            const userObj = usersList.find((u) => u.id === userId);
-            if (!userObj) return;
-            userObj.password = newPass;
-            window.usersList = usersList;
-            await dbPut('users', userObj);
-            if (window.FirdawsCloud) await window.FirdawsCloud.syncUserToCloud(userObj);
-            renderUsersList();
-            showToast(`Password updated for ${userObj.name}`, 'success');
+            const newPass = input.value;
+            if (newPass.length < 8) { showToast('Password must contain at least 8 characters.', 'error'); return; }
+            try {
+                await window.FirdawsCloud.updateTeacherPassword(userId, newPass);
+                input.value = '';
+                showToast('Teacher password updated successfully.', 'success');
+            } catch (err) { showToast(err.message || 'Could not update password.', 'error'); }
+        }
+
+        async function updateAdminPassword() {
+            if (!currentUser || currentUser.role !== 'admin') return;
+            const input = document.getElementById('adminNewPassword');
+            if (!input || input.value.length < 8) { showToast('Password must contain at least 8 characters.', 'error'); return; }
+            try {
+                await window.FirdawsCloud.updateOwnAdminPassword(input.value);
+                input.value = '';
+                showToast('Administrator password updated successfully.', 'success');
+            } catch (err) { showToast(err.message || 'Could not update administrator password.', 'error'); }
         }
 
         async function deleteUserAccount(userId) {
+            if (!currentUser || currentUser.role !== 'admin') return;
             const target = usersList.find((u) => u.id === userId);
-            if (target && target.code.toLowerCase() === 'firdaws') {
-                showToast('Main Admin account cannot be deleted; you can update its password.', 'error');
+            if (!target || target.role !== 'teacher') {
+                showToast('The main administrator account cannot be deleted here.', 'error');
                 return;
             }
-            if (currentUser && currentUser.id === userId) {
-                showToast('You cannot delete the currently logged-in account.', 'error');
-                return;
-            }
-            usersList = usersList.filter((u) => u.id !== userId);
-            window.usersList = usersList;
-            await dbDelete('users', userId);
-            if (window.FirdawsCloud) await window.FirdawsCloud.deleteUserFromCloud(userId);
-            renderUsersList();
-            showToast('Account removed.', 'info');
-        }
-
-        function copyCredentials(code, password) {
-            const text = `Code: ${code} | Password: ${password}`;
-            const temp = document.createElement('textarea');
-            temp.value = text;
-            document.body.appendChild(temp);
-            temp.select();
-            document.execCommand('copy');
-            document.body.removeChild(temp);
-            showToast('Credentials copied to clipboard.', 'success');
+            if (!confirm(`Delete the teacher account for ${target.name}?`)) return;
+            try {
+                await window.FirdawsCloud.deleteTeacher(userId);
+                usersList = usersList.filter((u) => u.id !== userId);
+                window.usersList = usersList;
+                renderUsersList();
+                showToast('Teacher account removed.', 'info');
+            } catch (err) { showToast(err.message || 'Could not delete teacher account.', 'error'); }
         }
 
         function renderUsersList() {
             const container = document.getElementById('usersListContainer');
             if (!container) return;
-            container.innerHTML = usersList.map((u) => `
+            if (!usersList.length) {
+                container.innerHTML = '<div class="text-center py-6 text-xs font-bold text-gray-500">No teacher accounts found.</div>';
+                return;
+            }
+            container.innerHTML = usersList.map((u) => {
+                const isTeacher = u.role === 'teacher';
+                return `
                 <div class="p-3.5 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <div class="font-extrabold text-sm text-gray-900 dark:text-white">${escapeHtml(u.name)}</div>
-                        <div class="text-xs font-semibold text-gray-500">
-                            Code: <span class="text-[#8E0D57] dark:text-amber-400 font-bold">${escapeHtml(u.code)}</span> • Role: ${escapeHtml(u.role.toUpperCase())}
-                        </div>
+                        <div class="text-xs font-semibold text-gray-500">Code: <span class="text-[#8E0D57] dark:text-amber-400 font-bold">${escapeHtml(u.code)}</span> • Role: ${escapeHtml(u.role.toUpperCase())}</div>
                     </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <input id="pass-input-${escapeHtml(u.id)}" type="text" value="${escapeHtml(u.password)}"
-                            class="form-input px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-bold w-32">
-                        <button type="button" onclick="updateUserPassword('${escapeHtml(u.id)}')" class="px-3 py-1.5 rounded-xl brand-btn-primary text-xs font-bold">
-                            Save Pass
-                        </button>
-                        <button type="button" onclick="copyCredentials('${escapeHtml(u.code)}', '${escapeHtml(u.password)}')" class="px-2.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 text-xs font-bold" title="Copy">
-                            <i class="fa-regular fa-copy"></i>
-                        </button>
-                        <button type="button" onclick="deleteUserAccount('${escapeHtml(u.id)}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold" title="Delete">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </div>
-                </div>
-            `).join('');
+                    ${isTeacher ? `<div class="flex items-center gap-2 flex-wrap">
+                        <input id="pass-input-${escapeHtml(u.id)}" type="password" autocomplete="new-password" placeholder="New password" class="form-input px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-bold w-36">
+                        <button type="button" onclick="updateUserPassword('${escapeHtml(u.id)}')" class="px-3 py-1.5 rounded-xl brand-btn-primary text-xs font-bold">Reset Password</button>
+                        <button type="button" onclick="deleteUserAccount('${escapeHtml(u.id)}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                    </div>` : `<div class="flex items-center gap-2 flex-wrap"><input id="adminNewPassword" type="password" autocomplete="new-password" placeholder="New admin password" class="form-input px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-bold w-36"><button type="button" onclick="updateAdminPassword()" class="px-3 py-1.5 rounded-xl brand-btn-primary text-xs font-bold">Change Password</button></div>`}
+                </div>`;
+            }).join('');
         }
 
         function toggleLanguage() {
@@ -1668,6 +1609,7 @@
                 p2Ratings,
                 overallSubjects,
                 comment: document.getElementById('fieldComment').value,
+                created_by: (savedReports.find((r) => r.id === (editingReportId || '')) || {}).created_by || (currentUser && currentUser.id) || null,
                 updatedAt: new Date().toISOString()
             };
         }
@@ -1743,26 +1685,31 @@
 
         async function saveCurrentReport(silent = false) {
             const data = collectFormData();
+            if (!currentUser) { if (!silent) showToast('Please sign in before saving.', 'error'); return false; }
             if (!data.studentName) {
                 if (!silent) showToast('Please enter the Student Name before saving.', 'error');
                 return false;
             }
-
-            const idx = savedReports.findIndex((r) => r.id === data.id);
-            if (idx >= 0) {
-                savedReports[idx] = data;
-            } else {
-                savedReports.unshift(data);
+            const existing = savedReports.find((r) => r.id === data.id);
+            if (existing && currentUser.role !== 'admin' && existing.created_by !== currentUser.id) {
+                if (!silent) showToast('You can only edit reports created by your account.', 'error');
+                return false;
             }
-
-            window.savedReports = savedReports;
-            await dbPut('reports', data);
-            if (window.FirdawsCloud) await window.FirdawsCloud.syncReportToCloud(data);
-            updateSavedBadge();
-            if (!silent) {
-                showToast(`Saved report for ${data.studentName}`, 'success');
+            data.created_by = (existing && existing.created_by) || currentUser.id;
+            try {
+                await window.FirdawsCloud.syncReportToCloud(data);
+                const idx = savedReports.findIndex((r) => r.id === data.id);
+                if (idx >= 0) savedReports[idx] = data; else savedReports.unshift(data);
+                window.savedReports = savedReports;
+                await dbPut('reports', data);
+                updateSavedBadge();
+                if (!silent) showToast(`Saved report for ${data.studentName}`, 'success');
+                return true;
+            } catch (err) {
+                console.error('Report cloud save failed:', err);
+                if (!silent) showToast(err.message || 'Report could not be saved to the cloud.', 'error');
+                return false;
             }
-            return true;
         }
 
         async function saveAndNextStudent() {
@@ -1911,6 +1858,7 @@
 
             container.innerHTML = filtered.map((r) => {
                 const pMode = normalizeReportMode(r);
+                const canManage = !!currentUser && (currentUser.role === 'admin' || r.created_by === currentUser.id);
                 return `
                 <div class="p-3.5 rounded-2xl border border-gray-200 dark:border-gray-700 bg-amber-50/30 dark:bg-gray-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -1923,18 +1871,14 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <button type="button" onclick="loadReportById('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-xl brand-btn-primary text-[11px] font-bold">
-                            Edit
-                        </button>
+                        ${canManage ? `<button type="button" onclick="loadReportById('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-xl brand-btn-primary text-[11px] font-bold">Edit</button>` : ''}
                         <button type="button" onclick="duplicateReportById('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#8E0D57] text-[11px] font-bold">
                             Duplicate
                         </button>
                         <button type="button" onclick="downloadReportPdfById('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-[#166534] text-[11px] font-bold">
                             PDF
                         </button>
-                        <button type="button" onclick="deleteReportById('${escapeHtml(r.id)}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
+                        ${canManage ? `<button type="button" onclick="deleteReportById('${escapeHtml(r.id)}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold"><i class="fa-solid fa-trash"></i></button>` : ''}
                     </div>
                 </div>
             `;
@@ -1944,6 +1888,9 @@
         function loadReportById(id) {
             const found = savedReports.find((r) => r.id === id);
             if (!found) return;
+            if (!currentUser || (currentUser.role !== 'admin' && found.created_by !== currentUser.id)) {
+                showToast('You can only edit reports created by your account.', 'error'); return;
+            }
             const normalized = { ...found, mode: normalizeReportMode(found) };
             populateFormData(normalized);
             closeSavedReportsModal();
@@ -1952,30 +1899,35 @@
 
         async function duplicateReportById(id) {
             const found = savedReports.find((r) => r.id === id);
-            if (!found) return;
+            if (!found || !currentUser) return;
             const copy = {
-                ...JSON.parse(JSON.stringify(found)),
-                id: 'rep-' + Date.now(),
-                studentName: `${found.studentName} (Copy)`,
+                ...JSON.parse(JSON.stringify(found)), id: 'rep-' + Date.now(),
+                studentName: `${found.studentName} (Copy)`, created_by: currentUser.id,
                 updatedAt: new Date().toISOString()
             };
-            savedReports.unshift(copy);
-            window.savedReports = savedReports;
-            await dbPut('reports', copy);
-            if (window.FirdawsCloud) await window.FirdawsCloud.syncReportToCloud(copy);
-            updateSavedBadge();
-            renderSavedReportsList();
-            showToast(`Duplicated report for ${found.studentName}`, 'success');
+            try {
+                await window.FirdawsCloud.syncReportToCloud(copy);
+                savedReports.unshift(copy); window.savedReports = savedReports;
+                await dbPut('reports', copy); updateSavedBadge(); renderSavedReportsList();
+                showToast(`Duplicated report for ${found.studentName}`, 'success');
+            } catch (err) { showToast(err.message || 'Could not duplicate report.', 'error'); }
         }
 
         async function deleteReportById(id) {
-            savedReports = savedReports.filter((r) => r.id !== id);
-            window.savedReports = savedReports;
-            await dbDelete('reports', id);
-            if (window.FirdawsCloud) await window.FirdawsCloud.deleteReportFromCloud(id);
-            updateSavedBadge();
-            renderSavedReportsList();
-            showToast('Report deleted.', 'info');
+            const found = savedReports.find((r) => r.id === id);
+            if (!found || !currentUser) return;
+            if (currentUser.role !== 'admin' && found.created_by !== currentUser.id) {
+                showToast('You can only delete reports created by your account.', 'error'); return;
+            }
+            if (!confirm(`Delete the report for ${found.studentName || 'this student'}?`)) return;
+            try {
+                await window.FirdawsCloud.deleteReportFromCloud(id);
+                savedReports = savedReports.filter((r) => r.id !== id);
+                window.savedReports = savedReports;
+                await dbDelete('reports', id);
+                updateSavedBadge(); renderSavedReportsList();
+                showToast('Report deleted.', 'info');
+            } catch (err) { showToast(err.message || 'Report could not be deleted.', 'error'); }
         }
 
         function exportProgramBackup(targetProgram) {
@@ -2001,8 +1953,7 @@
                     program: targetProgram,
                     programTitle: info.title,
                     exportedAt: new Date().toISOString(),
-                    reports: filteredReports.map((r) => ({ ...r, mode: targetProgram })),
-                    users: usersList || []
+                    reports: filteredReports.map((r) => ({ ...r, mode: targetProgram }))
                 };
 
                 const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -2044,7 +1995,6 @@
                     incomingReports = [parsed];
                 }
 
-                const incomingUsers = (parsed && Array.isArray(parsed.users)) ? parsed.users : [];
 
                 if (!Array.isArray(incomingReports) || incomingReports.length === 0) {
                     showToast('Backup file has no student reports.', 'error');
@@ -2094,7 +2044,8 @@
                         id: reportId,
                         mode: resolvedMode,
                         book: resolvedBook,
-                        examiner: rawRep.examiner || cfg.examiner
+                        examiner: rawRep.examiner || cfg.examiner,
+                        created_by: (savedReports.find((r) => String(r.id) === String(reportId)) || {}).created_by || (currentUser ? currentUser.id : null)
                     };
 
                     mergedMap.set(rep.id, rep);
@@ -2110,20 +2061,7 @@
                 );
                 window.savedReports = savedReports;
 
-                if (incomingUsers.length > 0) {
-                    const userMap = new Map();
-                    for (const u of usersList) {
-                        if (u && u.id) userMap.set(u.id, u);
-                    }
-                    for (const u of incomingUsers) {
-                        if (u && u.id) {
-                            userMap.set(u.id, u);
-                            await dbPut('users', u);
-                        }
-                    }
-                    usersList = Array.from(userMap.values());
-                    window.usersList = usersList;
-                }
+
 
                 updateSavedBadge();
 
@@ -3206,6 +3144,10 @@
                 setDefaultDateIfEmpty();
                 onFormChange();
                 await initDB();
+                if (window.FirdawsCloud && typeof window.FirdawsCloud.restoreSession === 'function') {
+                    const restoredUser = await window.FirdawsCloud.restoreSession();
+                    if (restoredUser) applySessionUser(restoredUser, false);
+                }
             } catch (err) {
                 console.error('Initialization error:', err);
                 const loginView = document.getElementById('loginView');
